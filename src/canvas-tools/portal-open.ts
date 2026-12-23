@@ -1,0 +1,144 @@
+/**
+ * Portal open.
+ * Advanced Canvas renders a portal's nodes as real, editable nodes in the host canvas; editing them
+ * there edits another file through a view of it. This makes portal content inert and turns the
+ * portal into a link: click it and land in the source canvas, where the edit belongs.
+ * Hit-testing goes through canvas.posFromEvt and node rectangles, not the DOM. Not treated as
+ * "open": a click that ended a drag, Shift or Alt clicks (selection gestures), and a click on a
+ * node of the host canvas sitting over the portal. When portals nest, the smallest one wins.
+ * Locking is CSS (styles.css, body.ctools-lock-portals). Links inside portal content still work.
+ */
+import { Component, Notice, TextFileView, type Plugin } from 'obsidian';
+
+export interface PortalSettings {
+  /** The tool as a whole. DEFAULT on (it replaced a plugin you had on). */
+  enabled: boolean;
+  lockPortalContent: boolean;
+  trigger: 'click' | 'dblclick' | 'mod';
+  newTab: 'never' | 'mod' | 'always';
+  cursorHint: boolean;
+  dragTolerance: number;
+}
+export const DEFAULT_PORTAL: Readonly<PortalSettings> = Object.freeze({ enabled: true, lockPortalContent: true, trigger: 'click', newTab: 'mod', cursorHint: true, dragTolerance: 4 });
+
+interface NodeData { id: string; x: number; y: number; width: number; height: number; type?: string; portal?: unknown; file?: string }
+interface CanvasNode { getData(): NodeData }
+interface Canvas {
+  nodes: Map<string, CanvasNode>; wrapperEl?: HTMLElement; view?: { file?: { path: string } };
+  posFromEvt?(e: MouseEvent): { x: number; y: number }; getData(): { nodes?: NodeData[] }; getSelectionData(): { nodes?: NodeData[] };
+}
+type Portal = { node: CanvasNode; d: NodeData };
+
+export class PortalOpen extends Component {
+  private down: { x: number; y: number } | null = null;
+  private live = false;
+  private readonly plugin: Plugin;
+  private readonly settings: () => PortalSettings;
+  constructor(plugin: Plugin, settings: () => PortalSettings) { super(); this.plugin = plugin; this.settings = settings; }
+
+  /** Loaded as a child of the plugin while the tool is on; everything registered here goes when it is turned off. */
+  onload(): void {
+    this.live = true;
+    this.plugin.app.workspace.onLayoutReady(() => {
+      if (!this.live) return;
+      this.applyBodyClass();
+      this.registerDomEvent(document, 'mousedown', (e) => { this.down = { x: e.clientX, y: e.clientY }; }, true);
+      this.registerDomEvent(document, 'click', (e) => {
+        const t = this.settings().trigger;
+        if (t === 'dblclick' || (t === 'mod' && !(e.metaKey || e.ctrlKey))) return;
+        this.maybeOpen(e);
+      });
+      this.registerDomEvent(document, 'dblclick', (e) => { if (this.settings().trigger === 'dblclick') this.maybeOpen(e); });
+      this.registerDomEvent(document, 'mousemove', (e) => { if (this.settings().cursorHint) this.hint(e); });
+    });
+  }
+
+  /** The command: open the canvas behind the selected portal. False when there is none (the palette hides it). */
+  openSelected(checking: boolean): boolean {
+    const canvas = this.currentCanvas();
+    const portal = canvas && this.selectedPortal(canvas);
+    if (checking || !canvas || !portal) return !!portal;
+    void this.open(canvas, portal, false);
+    return true;
+  }
+
+  /** Lock (or unlock) portal content at once; called again whenever the setting changes. */
+  applyBodyClass(): void {
+    document.body.toggleClass('ctools-portals', true);
+    document.body.toggleClass('ctools-lock-portals', !!this.settings().lockPortalContent);
+  }
+
+  onunload(): void {
+    this.live = false;
+    document.body.removeClass('ctools-portals');
+    document.body.removeClass('ctools-lock-portals');
+    for (const leaf of this.plugin.app.workspace.getLeavesOfType('canvas')) (leaf.view as unknown as { canvas?: Canvas }).canvas?.wrapperEl?.removeClass('ctools-over-portal');
+  }
+
+  private currentCanvas(): Canvas | null {
+    const v = this.plugin.app.workspace.getActiveViewOfType(TextFileView);
+    return v && v.getViewType() === 'canvas' ? (v as unknown as { canvas?: Canvas }).canvas ?? null : null;
+  }
+
+  /** The canvas whose view contains this event, so clicks resolve in split panes and popout windows too. */
+  private canvasFromEvent(e: MouseEvent): Canvas | null {
+    for (const leaf of this.plugin.app.workspace.getLeavesOfType('canvas')) {
+      const el = leaf.view?.containerEl;
+      if (el && e.target instanceof Node && el.contains(e.target)) return (leaf.view as unknown as { canvas?: Canvas }).canvas ?? null;
+    }
+    return null;
+  }
+
+  private portals(c: Canvas): Portal[] { return [...c.nodes.values()].map((node) => ({ node, d: node.getData() })).filter((o) => o.d?.portal && o.d.file); }
+  private selectedPortal(c: Canvas): Portal | null {
+    const ids = new Set((c.getSelectionData().nodes ?? []).map((d) => d.id));
+    return this.portals(c).find((o) => ids.has(o.d.id)) ?? null;
+  }
+  /** The smallest portal containing the point, so a nested portal wins over its parent. */
+  private portalAt(c: Canvas, pos: { x: number; y: number }): Portal | null {
+    const hits = this.portals(c).filter((o) => pos.x >= o.d.x && pos.x <= o.d.x + o.d.width && pos.y >= o.d.y && pos.y <= o.d.y + o.d.height);
+    hits.sort((a, b) => a.d.width * a.d.height - b.d.width * b.d.height);
+    return hits[0] ?? null;
+  }
+  /** canvas.getData() holds only the host canvas's own nodes (Advanced Canvas strips portal ones), so a hit there must edit, not navigate. */
+  private hostNodeAt(c: Canvas, pos: { x: number; y: number }, exceptId: string): NodeData | null {
+    let nodes: NodeData[] = [];
+    try { nodes = c.getData().nodes ?? []; } catch { return null; }
+    const hits = nodes.filter((d) => d.id !== exceptId && !d.portal && d.type !== 'group' && pos.x >= d.x && pos.x <= d.x + d.width && pos.y >= d.y && pos.y <= d.y + d.height);
+    hits.sort((a, b) => a.width * a.height - b.width * b.height);
+    return hits[0] ?? null;
+  }
+  private posOf(c: Canvas, e: MouseEvent): { x: number; y: number } | null {
+    try { return c.posFromEvt ? c.posFromEvt(e) : null; } catch { return null; }
+  }
+
+  private hint(e: MouseEvent): void {
+    const c = this.canvasFromEvent(e);
+    if (!c?.wrapperEl) return;
+    const pos = this.posOf(c, e);
+    const portal = pos && this.portalAt(c, pos);
+    c.wrapperEl.toggleClass('ctools-over-portal', !!(pos && portal && !this.hostNodeAt(c, pos, portal.d.id)));
+  }
+
+  private maybeOpen(e: MouseEvent): void {
+    if (e.shiftKey || e.altKey) return; // selection gestures stay Obsidian's
+    if (this.down && Math.abs(e.clientX - this.down.x) + Math.abs(e.clientY - this.down.y) > this.settings().dragTolerance) return; // a drag, not a click
+    const c = this.canvasFromEvent(e);
+    const pos = c && this.posOf(c, e);
+    const portal = c && pos && this.portalAt(c, pos);
+    if (!c || !pos || !portal || this.hostNodeAt(c, pos, portal.d.id)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    void this.open(c, portal, e.metaKey || e.ctrlKey);
+  }
+
+  private async open(c: Canvas, portal: Portal, mod: boolean): Promise<void> {
+    const path = portal.d.file!;
+    const from = c.view?.file?.path ?? '';
+    const s = this.settings();
+    const newTab = s.newTab === 'always' || (s.newTab === 'mod' && mod);
+    if (!this.plugin.app.metadataCache.getFirstLinkpathDest(path, from)) { new Notice(`That portal points at "${path}", which is not in the vault.`, 8000); return; }
+    try { await this.plugin.app.workspace.openLinkText(path, from, newTab); }
+    catch (err) { console.error('[portal open]', err); new Notice(`Could not open ${path}: ${(err as Error).message}`, 8000); }
+  }
+}

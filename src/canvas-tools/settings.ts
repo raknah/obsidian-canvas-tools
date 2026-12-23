@@ -1,0 +1,109 @@
+/**
+ * Canvas Tools settings: a grid with one card per tool. The card carries the tool's switch and what is set now; opening
+ * it shows that tool's options alone. Every change applies at once.
+ */
+import { App, Setting } from 'obsidian';
+import type CanvasToolsPlugin from './main.ts';
+import { PagedTab, type Card } from '../shared/pages.ts';
+import type { PortalSettings } from './portal-open.ts';
+import type { ResizeSettings } from './auto-resize.ts';
+import { SCROLL_MODES, type ScrollModeName, type ScrollSettings } from './scroll-mode.ts';
+
+const TRIGGERS: Record<PortalSettings['trigger'], string> = { click: 'Click', dblclick: 'Double click', mod: 'Cmd/Ctrl + click' };
+const WIDTHS: Record<ResizeSettings['width'], string> = { grow: 'Grow', fit: 'Fit', off: 'Off' };
+
+export class ToolsSettingTab extends PagedTab {
+  readonly tools: CanvasToolsPlugin;
+  constructor(app: App, plugin: CanvasToolsPlugin) { super(app, plugin); this.tools = plugin; this.icon = 'layout-dashboard'; }
+
+  protected front(el: HTMLElement): void {
+    el.createEl('p', { cls: 'ctools-intro', text: 'Small tools for working on canvases. Each has its own switch and takes effect at once. None of them writes to a canvas file by itself: fitting a card resizes it, and Obsidian saves that as it would a resize by hand.' });
+    const clash = this.tools.conflicts();
+    if (clash.length) {
+      const it = clash.length > 1 ? 'them' : 'it';
+      el.createDiv({ cls: 'ctools-note is-warning', text: `Also on: ${clash.join(', ')}. Canvas Tools replaces ${it}, and with both on every action happens twice. Turn ${it} off in Community plugins.` });
+    }
+  }
+
+  protected cards(): Card[] {
+    const p = this.tools;
+    const [portal, fit, scroll] = [p.portalSettings(), p.resizeSettings(), p.scrollSettings()];
+    const mode = p.scrollMode?.current() ?? null;
+    return [
+      { id: 'portals', name: 'Portals', icon: 'door-open', desc: 'Click a portal to open the canvas it shows. What is inside stays read-only here, so you edit it in its own canvas.',
+        now: () => `${TRIGGERS[portal.trigger]} opens, ${portal.lockPortalContent ? 'content locked' : 'content unlocked'}`,
+        toggle: { on: portal.enabled, set: (v) => this.savePortal({ enabled: v }) }, draw: (el) => this.portals(el) },
+      { id: 'fit', name: 'Fit cards to their text', icon: 'scaling', desc: 'A card grows with its text while you type. The drawn text is measured, so headings and callouts fit too.',
+        now: () => (fit.width === 'off' ? 'Height only' : `Width ${fit.width === 'grow' ? 'grows' : 'fits'} up to ${fit.maxWidth} px`),
+        toggle: { on: fit.enabled, set: (v) => this.saveFit({ enabled: v }) }, draw: (el) => this.fit(el) },
+      { id: 'scroll', name: 'Scroll mode', icon: 'mouse', desc: 'Switch the canvas between a mouse, where the wheel zooms, and a trackpad, where two fingers move it.',
+        now: () => (mode ? `${SCROLL_MODES[mode].label} now` : ''),
+        toggle: { on: scroll.enabled, set: (v) => this.saveScroll({ enabled: v }) }, draw: (el) => this.scroll(el) },
+    ];
+  }
+
+  private async savePortal(patch: Partial<PortalSettings>): Promise<void> {
+    const p = this.tools;
+    p.data.portal = { ...p.data.portal, ...patch };
+    await p.saveSettings();
+    p.setPortal(p.portalSettings().enabled);
+    p.portalOpen?.applyBodyClass();
+  }
+
+  private async saveFit(patch: Partial<ResizeSettings>): Promise<void> {
+    const p = this.tools;
+    p.data.resize = { ...p.data.resize, ...patch };
+    await p.saveSettings();
+    p.autoResize?.applyBodyClass();
+  }
+
+  private async saveScroll(patch: Partial<ScrollSettings>): Promise<void> {
+    const p = this.tools;
+    p.data.scroll = { ...p.data.scroll, ...patch };
+    await p.saveSettings();
+    p.setScroll(p.scrollSettings().enabled);
+    p.scrollMode?.refresh();
+  }
+
+  private portals(el: HTMLElement): void {
+    const s = this.tools.portalSettings();
+    const save = (patch: Partial<PortalSettings>) => void this.savePortal(patch);
+    if (!this.tools.hasPlugin('advanced-canvas')) el.createDiv({ cls: 'ctools-note is-warning', text: 'Portals come from the Advanced Canvas plugin, which is off. This tool does nothing without it.' });
+    new Setting(el).setName('Open the source canvas on').addDropdown((d) => d.addOptions(TRIGGERS).setValue(s.trigger).onChange((v) => save({ trigger: v as PortalSettings['trigger'] })));
+    new Setting(el).setName('Open it in a new tab').addDropdown((d) => d.addOptions({ never: 'Never', mod: 'Only with Cmd/Ctrl', always: 'Always' }).setValue(s.newTab).onChange((v) => save({ newTab: v as PortalSettings['newTab'] })));
+    new Setting(el).setName('Lock portal content').setDesc('No selecting, dragging, resizing or editing of portal cards here. Links inside them still work.')
+      .addToggle((t) => t.setValue(s.lockPortalContent).onChange((v) => save({ lockPortalContent: v })));
+    new Setting(el).setName('Show that a portal can be clicked').setDesc('The cursor changes and the portal\'s border lights up.')
+      .addToggle((t) => t.setValue(s.cursorHint).onChange((v) => save({ cursorHint: v })));
+    this.slider(el, 'Drag tolerance', 'A press that moves further than this is a drag, not a click, and opens nothing.', 0, 20, 1, s.dragTolerance, (v) => save({ dragTolerance: v }));
+  }
+
+  private fit(el: HTMLElement): void {
+    const r = this.tools.resizeSettings();
+    new Setting(el).setName('Card width').setDesc('Grow: widens to the longest line, never narrower than you made it. Fit: follows the text both ways. Off: height only.')
+      .addDropdown((d) => d.addOptions(WIDTHS).setValue(r.width).onChange(async (v) => { await this.saveFit({ width: v as ResizeSettings['width'] }); this.display(); }));
+    if (r.width !== 'off') this.slider(el, 'Maximum width', 'The widest a card is made automatically.', 200, 1000, 20, r.maxWidth, (v) => void this.saveFit({ maxWidth: v }));
+    new Setting(el).setName('Move touching cards').setDesc('A card touching the bottom or right edge moves along as the card grows, and so on down the chain. Groups and portal cards never move.')
+      .addToggle((t) => t.setValue(r.pushNeighbours).onChange((v) => void this.saveFit({ pushNeighbours: v })));
+  }
+
+  private scroll(el: HTMLElement): void {
+    const p = this.tools;
+    const s = p.scrollSettings();
+    const now = p.scrollMode?.current() ?? null;
+    if (now) {
+      const hint = SCROLL_MODES[now].hint;
+      new Setting(el).setName('Mode now').setDesc(`${hint.charAt(0).toUpperCase()}${hint.slice(1)}. This is Obsidian's own canvas setting, so the two always agree.`)
+        .addDropdown((d) => d.addOptions({ mouse: SCROLL_MODES.mouse.label, trackpad: SCROLL_MODES.trackpad.label }).setValue(now)
+          .onChange(async (v) => { await p.scrollMode?.set(v as ScrollModeName); this.display(); }));
+    } else el.createDiv({ cls: 'ctools-note is-warning', text: 'The Canvas core plugin is off, so there is no canvas setting to switch.' });
+    new Setting(el).setName('Show in the status bar').setDesc('The current mode, while a canvas is open. Click it to switch.')
+      .addToggle((t) => t.setValue(s.statusBar).onChange((v) => void this.saveScroll({ statusBar: v })));
+    new Setting(el).setName('Fix fast wheel turns').setDesc('Mouse mode only. Obsidian takes two quick wheel notches for a trackpad and moves the canvas; this makes them zoom like the rest.')
+      .addToggle((t) => t.setValue(s.wheelFix).onChange((v) => void this.saveScroll({ wheelFix: v })));
+  }
+
+  private slider(el: HTMLElement, name: string, desc: string, min: number, max: number, step: number, value: number, save: (v: number) => void): void {
+    new Setting(el).setName(name).setDesc(`${desc} In pixels.`).addSlider((sl) => sl.setLimits(min, max, step).setValue(value).onChange(save));
+  }
+}
