@@ -33,6 +33,7 @@ function toolsHarness(files: Record<string, string>, dir = TOOLS, theme = '') {
     async loadData() { return null; }
     async saveData(d: unknown) { saved = d; calls.push('saveData'); }
     addCommand(c: { id: string }) { calls.push(`command:${c.id}`); }
+    registerHoverLinkSource() {}
     addSettingTab(t: { name?: string }) { calls.push(t.name ? `settings:${t.name}` : 'settings'); }
     registerEditorExtension() { calls.push('editor-extension'); }
   }
@@ -52,8 +53,8 @@ function toolsHarness(files: Record<string, string>, dir = TOOLS, theme = '') {
 test('Canvas Tools: loads with every tool on, registers its commands once, and writes no file', { skip: !existsSync(join(TOOLS, 'main.js')) && 'run npm run build first' }, async () => {
   const h = toolsHarness({});
   await h.plugin.onload();
-  assert.deepEqual(h.calls.sort(), ['child:PortalOpen', 'child:ScrollMode', 'command:open-selected-portal', 'command:toggle-canvas-scroll-mode',
-    'editor-extension', 'editor-extension', 'onLayoutReady', 'onLayoutReady', 'onLayoutReady', 'settings']);
+  assert.deepEqual(h.calls.sort(), ['child:CanvasPropertiesTool', 'child:PortalOpen', 'child:ScrollMode', 'command:open-selected-portal', 'command:toggle-canvas-properties', 'command:toggle-canvas-scroll-mode',
+    'editor-extension', 'editor-extension', 'onLayoutReady', 'onLayoutReady', 'onLayoutReady', 'onLayoutReady', 'settings']);
   assert.deepEqual(h.writes, []);
   // Turning a tool off unloads it; turning it on again loads a fresh one.
   h.plugin.setPortal(false);

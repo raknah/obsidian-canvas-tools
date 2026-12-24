@@ -9,6 +9,7 @@
  * Locking is CSS (styles.css, body.ctools-lock-portals). Links inside portal content still work.
  */
 import { Component, Notice, TextFileView, type Plugin } from 'obsidian';
+import { SHEET } from './properties.ts';
 
 export interface PortalSettings {
   /** The tool as a whole. DEFAULT on (it replaced a plugin you had on). */
@@ -82,6 +83,7 @@ export class PortalOpen extends Component {
 
   /** The canvas whose view contains this event, so clicks resolve in split panes and popout windows too. */
   private canvasFromEvent(e: MouseEvent): Canvas | null {
+    if ((e.target as Element | null)?.closest?.(`.${SHEET}`)) return null; // the properties sheet lies over the canvas, not in it
     for (const leaf of this.plugin.app.workspace.getLeavesOfType('canvas')) {
       const el = leaf.view?.containerEl;
       if (el && e.target instanceof Node && el.contains(e.target)) return (leaf.view as unknown as { canvas?: Canvas }).canvas ?? null;

@@ -7,10 +7,12 @@ import type CanvasToolsPlugin from './main.ts';
 import { PagedTab, type Card } from '../shared/pages.ts';
 import type { PortalSettings } from './portal-open.ts';
 import type { ResizeSettings } from './auto-resize.ts';
+import type { PropertiesSettings } from './properties.ts';
 import { SCROLL_MODES, type ScrollModeName, type ScrollSettings } from './scroll-mode.ts';
 
 const TRIGGERS: Record<PortalSettings['trigger'], string> = { click: 'Click', dblclick: 'Double click', mod: 'Cmd/Ctrl + click' };
 const WIDTHS: Record<ResizeSettings['width'], string> = { grow: 'Grow', fit: 'Fit', off: 'Off' };
+const STARTS: Record<PropertiesSettings['start'], string> = { last: 'As you left them', hidden: 'Hidden', shown: 'Shown' };
 
 export class ToolsSettingTab extends PagedTab {
   readonly tools: CanvasToolsPlugin;
@@ -27,7 +29,7 @@ export class ToolsSettingTab extends PagedTab {
 
   protected cards(): Card[] {
     const p = this.tools;
-    const [portal, fit, scroll] = [p.portalSettings(), p.resizeSettings(), p.scrollSettings()];
+    const [portal, fit, scroll, props] = [p.portalSettings(), p.resizeSettings(), p.scrollSettings(), p.propertiesSettings()];
     const mode = p.scrollMode?.current() ?? null;
     return [
       { id: 'portals', name: 'Portals', icon: 'door-open', desc: 'Click a portal to open the canvas it shows. What is inside stays read-only here, so you edit it in its own canvas.',
@@ -39,6 +41,9 @@ export class ToolsSettingTab extends PagedTab {
       { id: 'scroll', name: 'Scroll mode', icon: 'mouse', desc: 'Switch the canvas between a mouse, where the wheel zooms, and a trackpad, where two fingers move it.',
         now: () => (mode ? `${SCROLL_MODES[mode].label} now` : ''),
         toggle: { on: scroll.enabled, set: (v) => this.saveScroll({ enabled: v }) }, draw: (el) => this.scroll(el) },
+      { id: 'properties', name: 'Properties', icon: 'list', desc: 'Read a canvas\'s properties on the canvas. The button in its top left corner shows and hides them.',
+        now: () => (props.start === 'last' ? 'Opens as you left it' : `${STARTS[props.start]} when a canvas opens`),
+        toggle: { on: props.enabled, set: (v) => this.saveProperties({ enabled: v }) }, draw: (el) => this.properties(el) },
     ];
   }
 
@@ -63,6 +68,14 @@ export class ToolsSettingTab extends PagedTab {
     await p.saveSettings();
     p.setScroll(p.scrollSettings().enabled);
     p.scrollMode?.refresh();
+  }
+
+  private async saveProperties(patch: Partial<PropertiesSettings>): Promise<void> {
+    const p = this.tools;
+    p.data.properties = { ...p.data.properties, ...patch };
+    await p.saveSettings();
+    p.setProperties(p.propertiesSettings().enabled);
+    p.properties?.refresh();
   }
 
   private portals(el: HTMLElement): void {
@@ -101,6 +114,17 @@ export class ToolsSettingTab extends PagedTab {
       .addToggle((t) => t.setValue(s.statusBar).onChange((v) => void this.saveScroll({ statusBar: v })));
     new Setting(el).setName('Fix fast wheel turns').setDesc('Mouse mode only. Obsidian takes two quick wheel notches for a trackpad and moves the canvas; this makes them zoom like the rest.')
       .addToggle((t) => t.setValue(s.wheelFix).onChange((v) => void this.saveScroll({ wheelFix: v })));
+  }
+
+  private properties(el: HTMLElement): void {
+    const s = this.tools.propertiesSettings();
+    const save = (patch: Partial<PropertiesSettings>) => void this.saveProperties(patch);
+    new Setting(el).setName('When a canvas opens').setDesc('For canvases you open from now on. Show or hide them at any time with the button, or give the command a hotkey: Show or hide canvas properties.')
+      .addDropdown((d) => d.addOptions(STARTS).setValue(s.start).onChange((v) => save({ start: v as PropertiesSettings['start'] })));
+    new Setting(el).setName('Show empty properties').setDesc('Also list properties that have no value yet.')
+      .addToggle((t) => t.setValue(s.showEmpty).onChange((v) => save({ showEmpty: v })));
+    new Setting(el).setName('Leave out').setDesc('Names of properties you do not want to see, separated by commas.')
+      .addText((t) => t.setPlaceholder('status, aliases').setValue(s.hidden).onChange((v) => save({ hidden: v })));
   }
 
   private slider(el: HTMLElement, name: string, desc: string, min: number, max: number, step: number, value: number, save: (v: number) => void): void {

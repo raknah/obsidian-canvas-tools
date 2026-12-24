@@ -1,12 +1,13 @@
 # Canvas Tools
 
-Three small tools for the [Obsidian](https://obsidian.md) canvas, each with its own switch.
+Four small tools for the [Obsidian](https://obsidian.md) canvas, each with its own switch.
 
 | Tool | What it does |
 | --- | --- |
 | [Portals](#portals) | Click a canvas shown inside another canvas to open it |
 | [Fit cards to their text](#fit-cards-to-their-text) | A card grows as you type and pushes the cards it touches |
 | [Scroll mode](#scroll-mode) | Switch between mouse and trackpad scrolling in one click |
+| [Properties](#properties) | Read a canvas's properties on the canvas, and hide them again |
 
 [Install](#install) · [Settings](#settings) · [What it changes](#what-it-changes) · [Limits](#limits) · [Development](#development)
 
@@ -22,7 +23,7 @@ Needs Obsidian 1.8.7 or later, on a computer. It does not run on phones or table
 
 **With [BRAT](https://github.com/TfTHacker/obsidian42-brat)**: *Add beta plugin*, then this repository's address.
 
-All three tools start switched on.
+All four tools start switched on.
 
 ## Portals
 
@@ -54,6 +55,19 @@ Click **Scroll: Mouse** or **Scroll: Trackpad** in the status bar, or use the co
 
 - **Mouse**: the wheel zooms, and dragging with the middle button moves the canvas.
 - **Trackpad**: two fingers move the canvas, and pinching zooms.
+
+## Properties
+
+![A canvas about sickle cell disease. A sheet in its top left corner shows the title, tags, related canvases, date and aliases](images/properties.jpg)
+
+The button in a canvas's top left corner unfolds a sheet with the canvas's properties. The same button folds it back. For a hotkey, use the command *Show or hide canvas properties*.
+
+- **Links** open, and Cmd/Ctrl-hover previews them. **Tags** search your vault.
+- **Long lists** show the first six values, then a button for the rest.
+- **Empty properties** are left out unless you ask for them. You can also name properties to leave out.
+- **When a canvas opens**, the sheet is as you last left it. You can make it always shown or always hidden instead.
+
+The sheet is read-only. It shows the `metadata.frontmatter` part of the canvas file, which is where [Advanced Canvas](https://github.com/Developer-Mike/obsidian-advanced-canvas) keeps a canvas's properties; use that plugin to add or edit them.
 
 ## Settings
 

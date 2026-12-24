@@ -1,9 +1,9 @@
 {
   "id": "canvas-tools",
   "name": "Canvas Tools",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "minAppVersion": "1.8.7",
-  "description": "Small tools for the canvas, each with its own switch: open portals like links, fit cards to their text, and switch between mouse and trackpad scrolling.",
+  "description": "Small tools for the canvas, each with its own switch: open portals like links, fit cards to their text, switch between mouse and trackpad scrolling, and read a canvas's properties.",
   "author": "Aswinshankar Sivalingam",
   "isDesktopOnly": true
 }

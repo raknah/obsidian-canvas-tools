@@ -1,6 +1,6 @@
 /**
  * Canvas Tools: portal open, fit cards to their text,
- * and canvas scroll mode. Each tool can be turned on and off from Settings without a reload. This plugin keeps no study data; it never reads or writes the SRS log.
+ * canvas scroll mode, and canvas properties. Each tool can be turned on and off from Settings without a reload. This plugin keeps no study data; it never reads or writes the SRS log.
  *
  * Settings live in this plugin's data.json. On first start, if there is none, the portal and
  * card-fitting settings are copied (read only) from the SRS plugin's data.json, where they lived
@@ -9,6 +9,7 @@
 import { Plugin } from 'obsidian';
 import { AutoResize, DEFAULT_RESIZE, type ResizeSettings } from './auto-resize.ts';
 import { DEFAULT_PORTAL, PortalOpen, type PortalSettings } from './portal-open.ts';
+import { CanvasPropertiesTool, DEFAULT_PROPERTIES, HOVER_SOURCE, type PropertiesSettings } from './properties.ts';
 import { DEFAULT_SCROLL, ScrollMode, type ScrollSettings } from './scroll-mode.ts';
 import { ToolsSettingTab } from './settings.ts';
 
@@ -16,6 +17,7 @@ export interface ToolsData {
   portal?: Partial<PortalSettings>;
   resize?: Partial<ResizeSettings>;
   scroll?: Partial<ScrollSettings>;
+  properties?: Partial<PropertiesSettings>;
   /** Where the settings were first copied from, if anywhere (kept for the record). */
   migratedFrom?: string;
 }
@@ -34,10 +36,12 @@ export default class CanvasToolsPlugin extends Plugin {
   portalOpen: PortalOpen | null = null;
   scrollMode: ScrollMode | null = null;
   autoResize: AutoResize | null = null;
+  properties: CanvasPropertiesTool | null = null;
 
   portalSettings(): PortalSettings { return { ...DEFAULT_PORTAL, ...this.data.portal }; }
   resizeSettings(): ResizeSettings { return { ...DEFAULT_RESIZE, ...this.data.resize }; }
   scrollSettings(): ScrollSettings { return { ...DEFAULT_SCROLL, ...this.data.scroll }; }
+  propertiesSettings(): PropertiesSettings { return { ...DEFAULT_PROPERTIES, ...this.data.properties }; }
 
   async onload(): Promise<void> {
     const saved = (await this.loadData()) as ToolsData | null;
@@ -53,16 +57,22 @@ export default class CanvasToolsPlugin extends Plugin {
       id: 'toggle-canvas-scroll-mode', name: 'Toggle canvas scroll mode (mouse / trackpad)',
       checkCallback: (checking) => { if (!this.scrollMode) return false; if (!checking) void this.scrollMode.toggle(); return true; },
     });
+    this.addCommand({
+      id: 'toggle-canvas-properties', name: 'Show or hide canvas properties',
+      checkCallback: (checking) => !!this.properties && this.properties.toggleActive(checking),
+    });
+    this.registerHoverLinkSource(HOVER_SOURCE, { display: 'Canvas properties', defaultMod: true });
 
     this.autoResize = new AutoResize(this, () => this.resizeSettings());
     this.autoResize.load();
     this.setPortal(this.portalSettings().enabled);
     this.setScroll(this.scrollSettings().enabled);
+    this.setProperties(this.propertiesSettings().enabled);
     this.addSettingTab(new ToolsSettingTab(this.app, this));
   }
 
   onunload(): void {
-    // Children (portal open, scroll mode) are unloaded by Obsidian with the plugin.
+    // Children (portal open, scroll mode, properties) are unloaded by Obsidian with the plugin.
     this.autoResize?.unload();
   }
 
@@ -76,6 +86,16 @@ export default class CanvasToolsPlugin extends Plugin {
   setScroll(on: boolean): void {
     if (on && !this.scrollMode) this.scrollMode = this.addChild(new ScrollMode(this, () => this.scrollSettings()));
     else if (!on && this.scrollMode) { this.removeChild(this.scrollMode); this.scrollMode = null; }
+  }
+
+  /** Turn the properties button and sheet on or off now, on every open canvas. */
+  setProperties(on: boolean): void {
+    if (on && !this.properties) {
+      this.properties = this.addChild(new CanvasPropertiesTool(this, () => this.propertiesSettings(), async (open) => {
+        this.data.properties = { ...this.data.properties, open };
+        await this.saveSettings();
+      }));
+    } else if (!on && this.properties) { this.removeChild(this.properties); this.properties = null; }
   }
 
   async saveSettings(): Promise<void> { await this.saveData(this.data); }
