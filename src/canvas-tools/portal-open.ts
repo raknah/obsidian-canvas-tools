@@ -42,16 +42,28 @@ export class PortalOpen extends Component {
     this.live = true;
     this.plugin.app.workspace.onLayoutReady(() => {
       if (!this.live) return;
-      this.applyBodyClass();
-      this.registerDomEvent(document, 'mousedown', (e) => { this.down = { x: e.clientX, y: e.clientY }; }, true);
-      this.registerDomEvent(document, 'click', (e) => {
-        const t = this.settings().trigger;
-        if (t === 'dblclick' || (t === 'mod' && !(e.metaKey || e.ctrlKey))) return;
-        this.maybeOpen(e);
-      });
-      this.registerDomEvent(document, 'dblclick', (e) => { if (this.settings().trigger === 'dblclick') this.maybeOpen(e); });
-      this.registerDomEvent(document, 'mousemove', (e) => { if (this.settings().cursorHint) this.hint(e); });
+      const { workspace } = this.plugin.app;
+      this.hook(document);
+      workspace.iterateAllLeaves((leaf) => { const d = leaf.view?.containerEl?.ownerDocument; if (d) this.hook(d); });
+      this.registerEvent(workspace.on('window-open', (w) => this.hook(w.doc)));
+      this.registerEvent(workspace.on('window-close', (w) => { this.docs.delete(w.doc); }));
     });
+  }
+
+  /** The windows listened to: the main one and each pop-out, which has a document of its own. */
+  private docs = new Set<Document>();
+  private hook(doc: Document): void {
+    if (this.docs.has(doc)) return;
+    this.docs.add(doc);
+    this.applyBodyClass();
+    this.registerDomEvent(doc, 'mousedown', (e) => { this.down = { x: e.clientX, y: e.clientY }; }, true);
+    this.registerDomEvent(doc, 'click', (e) => {
+      const t = this.settings().trigger;
+      if (t === 'dblclick' || (t === 'mod' && !(e.metaKey || e.ctrlKey))) return;
+      this.maybeOpen(e);
+    });
+    this.registerDomEvent(doc, 'dblclick', (e) => { if (this.settings().trigger === 'dblclick') this.maybeOpen(e); });
+    this.registerDomEvent(doc, 'mousemove', (e) => { if (this.settings().cursorHint) this.hint(e); });
   }
 
   /** The command: open the canvas behind the selected portal. False when there is none (the palette hides it). */
@@ -65,14 +77,16 @@ export class PortalOpen extends Component {
 
   /** Lock (or unlock) portal content at once; called again whenever the setting changes. */
   applyBodyClass(): void {
-    document.body.toggleClass('ctools-portals', true);
-    document.body.toggleClass('ctools-lock-portals', !!this.settings().lockPortalContent);
+    for (const d of this.docs) {
+      d.body.toggleClass('ctools-portals', true);
+      d.body.toggleClass('ctools-lock-portals', !!this.settings().lockPortalContent);
+    }
   }
 
   onunload(): void {
     this.live = false;
-    document.body.removeClass('ctools-portals');
-    document.body.removeClass('ctools-lock-portals');
+    for (const d of this.docs) d.body.removeClass('ctools-portals', 'ctools-lock-portals');
+    this.docs.clear();
     for (const leaf of this.plugin.app.workspace.getLeavesOfType('canvas')) (leaf.view as unknown as { canvas?: Canvas }).canvas?.wrapperEl?.removeClass('ctools-over-portal');
   }
 
@@ -86,7 +100,8 @@ export class PortalOpen extends Component {
     if ((e.target as Element | null)?.closest?.(`.${SHEET}`)) return null; // the properties sheet lies over the canvas, not in it
     for (const leaf of this.plugin.app.workspace.getLeavesOfType('canvas')) {
       const el = leaf.view?.containerEl;
-      if (el && e.target instanceof Node && el.contains(e.target)) return (leaf.view as unknown as { canvas?: Canvas }).canvas ?? null;
+      // No instanceof: a pop-out window has a Node class of its own.
+      if (el?.contains(e.target as Node | null)) return (leaf.view as unknown as { canvas?: Canvas }).canvas ?? null;
     }
     return null;
   }

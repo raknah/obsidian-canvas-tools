@@ -1,7 +1,7 @@
 // Pure maths of the canvas auto-resize: which touching cards move when one grows.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pushPlan } from '../src/core/layout.ts';
+import { fitted, newOverlaps, pushPlan } from '../src/core/layout.ts';
 
 const box = (id: string, x: number, y: number, width = 100, height = 50) => ({ id, x, y, width, height });
 
@@ -28,4 +28,17 @@ test('every card moves at most once, even when two chains reach it', () => {
   const plan = pushPlan(a, [b, c, d], 0, 10);
   assert.equal(plan.size, 3);
   assert.deepEqual(plan.get('d'), { x: 50, y: 130 });
+});
+
+test('fitting a card keeps its width and its vertical centre', () => {
+  assert.deepEqual(fitted(box('a', 10, 100, 300, 200), 120), { ...box('a', 10, 140, 300, 120) });
+  assert.deepEqual(fitted(box('a', 10, 140, 300, 120), 200), { ...box('a', 10, 100, 300, 200) });
+});
+
+test('only overlaps that the change made or deepened are reported, each pair once', () => {
+  const a = box('a', 0, 0), b = box('b', 0, 60), c = box('c', 50, 80), far = box('far', 900, 0);
+  assert.deepEqual(newOverlaps([a, b, c, far], [a, b, c, far]), []);
+  assert.deepEqual(newOverlaps([a, b, c, far], [{ ...a, height: 70 }, b, c, far]), [['a', 'b']]);
+  assert.deepEqual(newOverlaps([a, b, c, far], [a, { ...b, y: 40, height: 60 }, c, far]), [['a', 'b']], 'b and c overlap less than before');
+  assert.deepEqual(newOverlaps([a, b], [{ ...a, height: 60 }, b]), [], 'touching is not overlapping');
 });

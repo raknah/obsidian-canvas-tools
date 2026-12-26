@@ -37,7 +37,14 @@ interface NodeData extends Box { type?: string; portal?: unknown }
 interface CanvasNode { id: string; x: number; y: number; width: number; height: number; canvas: Canvas; nodeEl?: HTMLElement; resize(s: { width: number; height: number }): void; moveTo(p: { x: number; y: number }): void }
 interface Canvas { nodes: Map<string, CanvasNode>; getData(): { nodes?: NodeData[] }; requestSave(): void }
 
-const MIN_WIDTH = 120;
+const MIN_WIDTH = 120, FIT = 'ctools-fit';
+/** When a closed card is looked at again, in ms. */
+const LOOKS = [60, 250, 700];
+
+let quietAt = 0;
+const busyFor = (ms: number): void => { quietAt = Math.max(quietAt, Date.now() + ms); };
+/** How long, in ms, cards may still be resized after typing. The ruler and the eraser wait for it, so that theirs is the last undo step. */
+export const resizeLeft = (): number => Math.max(0, quietAt - Date.now());
 
 export class AutoResize {
   private readonly plugin: Plugin;
@@ -56,6 +63,8 @@ export class AutoResize {
   load(): void {
     this.measure = activeDocument.createElement('canvas').getContext('2d');
     this.plugin.app.workspace.onLayoutReady(() => this.applyBodyClass());
+    // A pop-out window has a page of its own.
+    this.plugin.registerEvent(this.plugin.app.workspace.on('window-open', (w) => { w.doc.body.toggleClass(FIT, this.settings().enabled); }));
     this.plugin.registerEditorExtension(EditorView.updateListener.of((u: ViewUpdate) => {
       if (!u.docChanged && !u.geometryChanged) return;
       if (!this.settings().enabled) return;
@@ -76,7 +85,8 @@ export class AutoResize {
 
   /** Looks a few times, since a card is drawn piece by piece, and only ever grows it. */
   private settle(node: CanvasNode): void {
-    for (const ms of [60, 250, 700]) window.setTimeout(() => {
+    busyFor(LOOKS[LOOKS.length - 1] + 50);
+    for (const ms of LOOKS) window.setTimeout(() => {
       if (!this.settings().enabled || !node.canvas.nodes.has(node.id)) return;
       const el = node.nodeEl?.querySelector<HTMLElement>('.markdown-preview-view');
       if (!el?.isConnected || !el.clientHeight) return; // being edited again, or not on screen
@@ -86,9 +96,16 @@ export class AutoResize {
   }
 
   /** The tool's CSS (no scrollbar flash while a card grows) applies only while it is on. */
-  applyBodyClass(): void { activeDocument.body?.toggleClass('ctools-fit', this.settings().enabled); }
+  applyBodyClass(): void { for (const d of this.pages()) d.body.toggleClass(FIT, this.settings().enabled); }
 
-  unload(): void { cancelAnimationFrame(this.frame); activeDocument.body?.removeClass('ctools-fit'); }
+  unload(): void { cancelAnimationFrame(this.frame); for (const d of this.pages()) d.body.removeClass(FIT); }
+
+  /** The page of the main window and of every pop-out. */
+  private pages(): Set<Document> {
+    const pages = new Set<Document>([document]);
+    this.plugin.app.workspace.iterateAllLeaves((leaf) => { const d = leaf.view?.containerEl?.ownerDocument; if (d) pages.add(d); });
+    return pages;
+  }
 
   private fit(node: CanvasNode, view: EditorView): void {
     const s = this.settings();
@@ -135,5 +152,6 @@ export class AutoResize {
     }
     node.resize({ width, height });
     this.save(canvas);
+    busyFor(300); // its save waits 250 ms
   }
 }

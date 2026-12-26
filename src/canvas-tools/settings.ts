@@ -4,9 +4,11 @@
  */
 import { App, Setting } from 'obsidian';
 import type CanvasToolsPlugin from './main.ts';
+import { BUILT_IN, compile, keepPattern, patternsOf, type Pattern } from '../core/eraser.ts';
 import { PagedTab, type Card } from '../shared/pages.ts';
 import type { PortalSettings } from './portal-open.ts';
 import type { ResizeSettings } from './auto-resize.ts';
+import type { EraserSettings } from './eraser.ts';
 import type { PropertiesSettings } from './properties.ts';
 import { SCROLL_MODES, type ScrollModeName, type ScrollSettings } from './scroll-mode.ts';
 
@@ -19,7 +21,7 @@ export class ToolsSettingTab extends PagedTab {
   constructor(app: App, plugin: CanvasToolsPlugin) { super(app, plugin); this.tools = plugin; this.icon = 'layout-dashboard'; }
 
   protected front(el: HTMLElement): void {
-    el.createEl('p', { cls: 'ctools-intro', text: 'Small tools for working on canvases. Each has its own switch and takes effect at once. None of them writes to a canvas file by itself: fitting a card resizes it, and Obsidian saves that as it would a resize by hand.' });
+    el.createEl('p', { cls: 'ctools-intro', text: 'Small tools for working on canvases. Each has its own switch and takes effect at once. None of them writes to a canvas file by itself: they change the open canvas, and Obsidian saves that as it would a change by hand.' });
     const clash = this.tools.conflicts();
     if (clash.length) {
       const it = clash.length > 1 ? 'them' : 'it';
@@ -44,6 +46,12 @@ export class ToolsSettingTab extends PagedTab {
       { id: 'properties', name: 'Properties', icon: 'list', desc: 'Read a canvas\'s properties on the canvas. The button in its top left corner shows and hides them.',
         now: () => (props.start === 'last' ? 'Opens as you left it' : `${STARTS[props.start]} when a canvas opens`),
         toggle: { on: props.enabled, set: (v) => this.saveProperties({ enabled: v }) }, draw: (el) => this.properties(el) },
+      { id: 'ruler', name: 'Ruler', icon: 'ruler', desc: 'One click in a canvas\'s header gives every card the height of its text. Widths and centres stay.',
+        now: () => 'Fits every card at once',
+        toggle: { on: p.rulerSettings().enabled, set: async (v) => { p.data.ruler = { ...p.data.ruler, enabled: v }; await p.saveSettings(); p.setRuler(v); } }, draw: (el) => this.ruler(el) },
+      { id: 'eraser', name: 'Eraser', icon: 'eraser', desc: 'One click in a canvas\'s header takes out every line that matches a pattern. Choose one, edit it, or write your own.',
+        now: () => `Erases: ${p.pattern().name}`,
+        toggle: { on: p.eraserSettings().enabled, set: (v) => this.saveEraser({ enabled: v }) }, draw: (el) => this.eraser(el) },
     ];
   }
 
@@ -76,6 +84,14 @@ export class ToolsSettingTab extends PagedTab {
     await p.saveSettings();
     p.setProperties(p.propertiesSettings().enabled);
     p.properties?.refresh();
+  }
+
+  private async saveEraser(patch: Partial<EraserSettings>): Promise<void> {
+    const p = this.tools;
+    p.data.eraser = { ...p.data.eraser, ...patch };
+    await p.saveSettings();
+    p.setEraser(p.eraserSettings().enabled);
+    p.eraser?.refresh();
   }
 
   private portals(el: HTMLElement): void {
@@ -125,6 +141,59 @@ export class ToolsSettingTab extends PagedTab {
       .addToggle((t) => t.setValue(s.showEmpty).onChange((v) => save({ showEmpty: v })));
     new Setting(el).setName('Leave out').setDesc('Names of properties you do not want to see, separated by commas.')
       .addText((t) => t.setPlaceholder('status, aliases').setValue(s.hidden).onChange((v) => save({ hidden: v })));
+  }
+
+  private ruler(el: HTMLElement): void {
+    el.createDiv({ cls: 'ctools-note', text: `The button is in the header of every canvas, and there is a command for it. Undo takes the whole change back. A copy of the canvas as it was goes to ${this.backups()} first. Cards that come to overlap are named, not moved.` });
+  }
+
+  private backups(): string { return `${this.app.vault.configDir}/plugins/canvas-tools/backups`; }
+
+  private eraser(el: HTMLElement): void {
+    const p = this.tools, s = p.eraserSettings(), now = p.pattern();
+    const builtIn = BUILT_IN.find((b) => b.id === now.id);
+    const keep = (q: Pattern) => this.saveEraser({ patterns: keepPattern(p.eraserSettings().patterns, q) });
+    const NEW = '+new';
+    new Setting(el).setName('Pattern').setDesc('What the button in the header erases.').addDropdown((d) => {
+      for (const q of patternsOf(s.patterns)) d.addOption(q.id, q.name || 'Unnamed');
+      d.addOption(NEW, 'New pattern…').setValue(now.id).onChange(async (id) => {
+        if (id === NEW) { const q = { id: `p${Date.now().toString(36)}`, name: 'My pattern', pattern: '^TODO' }; await this.saveEraser({ use: q.id, patterns: keepPattern(s.patterns, q) }); }
+        else await this.saveEraser({ use: id });
+        this.display();
+      });
+    });
+    if (!builtIn) {
+      new Setting(el).setName('Name').addText((t) => t.setValue(now.name).onChange((name) => {
+        const shown = el.querySelector('select')?.selectedOptions[0];
+        if (shown) shown.text = name || 'Unnamed';
+        void keep({ ...p.pattern(), name });
+      }))
+        .addExtraButton((b) => b.setIcon('trash-2').setTooltip('Delete this pattern').onClick(async () => {
+          await this.saveEraser({ use: 'sources', patterns: (p.eraserSettings().patterns).filter((q) => q.id !== now.id) });
+          this.display();
+        }));
+    }
+    const field = new Setting(el).setName('Regular expression').setClass('ctools-regex')
+      .setDesc('Tried on each line, without the > of a callout. A match anywhere erases the whole line; ^ is its start and $ its end. Write /pattern/i to ignore capitals. Code blocks are left alone.');
+    const seen = el.createDiv({ cls: 'ctools-preview' });
+    const show = (typed: string): boolean => {
+      seen.empty();
+      const rx = compile(typed);
+      if (typeof rx === 'string') { seen.createDiv({ cls: 'ctools-note is-warning', text: `Not saved. ${rx}` }); return false; }
+      const hit = p.eraser?.preview(rx) ?? null;
+      seen.createDiv({ cls: 'ctools-preview-head', text: hit ? `${hit.lines.length === 1 ? '1 line' : `${hit.lines.length} lines`} in “${hit.file}” now` : 'Open a canvas to see here what would be erased.' });
+      if (hit?.lines.length) seen.createEl('pre', { text: hit.lines.join('\n') });
+      return true;
+    };
+    field.addTextArea((t) => {
+      t.setValue(now.pattern).onChange((typed) => { if (show(typed)) void keep({ ...p.pattern(), pattern: typed.trim() }); });
+      t.inputEl.rows = 4;
+      t.inputEl.spellcheck = false;
+      t.inputEl.setAttribute('aria-label', 'Regular expression');
+      if (builtIn) field.addExtraButton((b) => b.setIcon('rotate-ccw').setTooltip('Back to the default').onClick(async () => { await keep({ ...builtIn }); this.display(); }));
+    });
+    show(now.pattern);
+    el.createDiv({ cls: 'ctools-note', text: `Undo takes the whole change back. A copy of the canvas as it was goes to ${this.backups()} first. A card that holds nothing else is left. Card sizes stay; the ruler fits them.` });
   }
 
   private slider(el: HTMLElement, name: string, desc: string, min: number, max: number, step: number, value: number, save: (v: number) => void): void {

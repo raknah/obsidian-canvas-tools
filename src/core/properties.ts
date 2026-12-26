@@ -32,6 +32,7 @@ export function hiddenKeys(setting: string): Set<string> {
   return new Set(setting.split(',').map((k) => k.trim().toLowerCase()).filter(Boolean));
 }
 
+/** The sheet for a canvas file's text. `state` says why there are no rows: no frontmatter, or a file that cannot be read. */
 export function readProperties(text: string, o: PropertyOptions = {}): CanvasProperties {
   const none = (state: CanvasProperties['state']): CanvasProperties => ({ state, title: null, rows: [] });
   if (!text.trim()) return none('none'); // a canvas just made is an empty file

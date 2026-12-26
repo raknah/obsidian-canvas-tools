@@ -53,8 +53,8 @@ function toolsHarness(files: Record<string, string>, dir = TOOLS, theme = '') {
 test('Canvas Tools: loads with every tool on, registers its commands once, and writes no file', { skip: !existsSync(join(TOOLS, 'main.js')) && 'run npm run build first' }, async () => {
   const h = toolsHarness({});
   await h.plugin.onload();
-  assert.deepEqual(h.calls.sort(), ['child:CanvasPropertiesTool', 'child:PortalOpen', 'child:ScrollMode', 'command:open-selected-portal', 'command:toggle-canvas-properties', 'command:toggle-canvas-scroll-mode',
-    'editor-extension', 'editor-extension', 'onLayoutReady', 'onLayoutReady', 'onLayoutReady', 'onLayoutReady', 'settings']);
+  assert.deepEqual(h.calls.sort(), ['child:CanvasPropertiesTool', 'child:Eraser', 'child:PortalOpen', 'child:Ruler', 'child:ScrollMode', 'command:erase-lines', 'command:fit-all-cards', 'command:open-selected-portal', 'command:toggle-canvas-properties', 'command:toggle-canvas-scroll-mode',
+    'editor-extension', 'editor-extension', ...Array(6).fill('onLayoutReady'), 'settings']);
   assert.deepEqual(h.writes, []);
   // Turning a tool off unloads it; turning it on again loads a fresh one.
   h.plugin.setPortal(false);

@@ -1,10 +1,10 @@
 /**
- * Pure layout maths for the canvas auto-resize (src/obsidian/tools/auto-resize.ts). No Obsidian imports.
+ * Pure layout maths for the canvas auto-resize (src/canvas-tools/auto-resize.ts). No Obsidian imports.
  */
 export interface Box { id: string; x: number; y: number; width: number; height: number }
 
 /** px: how close a neighbour must sit to move with the card (the community plugin's figure). */
-export const TOUCH = 20;
+const TOUCH = 20;
 
 /**
  * Which neighbours move, and where, when a box grows by (dw, dh). A box just below (or right of) the
@@ -29,3 +29,26 @@ export function pushPlan(moved: Box, others: readonly Box[], dw: number, dh: num
   return out;
 }
 
+
+/** A card at a new height, with its width and its vertical centre kept. */
+export function fitted<T extends Box>(card: T, height: number): T {
+  return { ...card, y: Math.round(card.y + (card.height - height) / 2), height };
+}
+
+const shared = (a: Box, b: Box): number =>
+  Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+
+/** Pairs of cards that cover more of each other after a change than before it. */
+export function newOverlaps(before: readonly Box[], after: readonly Box[]): [string, string][] {
+  const old = new Map(before.map((b) => [b.id, b]));
+  const out: [string, string][] = [];
+  after.forEach((a, i) => {
+    for (const b of after.slice(i + 1)) {
+      const now = shared(a, b);
+      if (!now) continue;
+      const [x, y] = [old.get(a.id), old.get(b.id)];
+      if (!x || !y || now > shared(x, y)) out.push([a.id, b.id]);
+    }
+  });
+  return out;
+}

@@ -1,11 +1,13 @@
 # Canvas Tools
 
-Four small tools for the [Obsidian](https://obsidian.md) canvas, each with its own switch.
+Six small tools for the [Obsidian](https://obsidian.md) canvas, each with its own switch.
 
 | Tool | What it does |
 | --- | --- |
 | [Portals](#portals) | Click a canvas shown inside another canvas to open it |
 | [Fit cards to their text](#fit-cards-to-their-text) | A card grows as you type and pushes the cards it touches |
+| [Ruler](#ruler) | Give every card on a canvas the height of its text, in one click |
+| [Eraser](#eraser) | Take out every line that matches a pattern, in one click |
 | [Scroll mode](#scroll-mode) | Switch between mouse and trackpad scrolling in one click |
 | [Properties](#properties) | Read a canvas's properties on the canvas, and hide them again |
 
@@ -23,7 +25,7 @@ Needs Obsidian 1.8.7 or later, on a computer. It does not run on phones or table
 
 **With [BRAT](https://github.com/TfTHacker/obsidian42-brat)**: *Add beta plugin*, then this repository's address.
 
-All four tools start switched on.
+All six tools start switched on.
 
 ## Portals
 
@@ -45,7 +47,28 @@ A card grows as you type, as above. The text on screen is measured, so headings 
 - **Touching cards move along**, within 20 pixels below or to the right, and so on down the chain. Groups and portals never move.
 - **Width** can *grow* up to a maximum (the default, 400 pixels), *fit* the text both ways, or stay *off*.
 
-Only the card you edit is resized. Existing cards are left as they are.
+Only the card you edit is resized. For the cards you already have, use the ruler.
+
+## Ruler
+
+The ruler button at the top of a canvas gives every card the height of its text, including cards off screen. The drawn card is measured, so your theme, formulas, pictures and code count. Widths and centres stay.
+
+If cards now overlap, a message names them. Nothing else is moved.
+
+## Eraser
+
+The eraser button at the top of a canvas takes out every line that matches a pattern: comments, sources, `TODO`, or anything you can describe.
+
+- **Choose the pattern first**, in *Settings > Canvas Tools > Eraser*. The lines it would erase in the open canvas are listed under it.
+- **Source lines**, the pattern it starts with, fits the way the author names their own books and slides. *Comments* takes lines written as `%%…%%`. *New pattern…* is yours to write.
+- **A pattern** is a regular expression, tried on each line. A match anywhere takes the whole line. For example, `^TODO` takes the lines that begin with TODO.
+- **Left alone**: code blocks, and a card that holds nothing but matching lines.
+
+Card sizes stay, so press the ruler afterwards.
+
+**Undo**: for both tools, one Cmd/Ctrl + Z takes the whole change back. A copy of the canvas is also saved first, in `.obsidian/plugins/canvas-tools/backups/`. The plugin never clears that folder.
+
+Both are also commands, so they can have a hotkey: *Fit all cards on this canvas to their text* and *Erase the lines on this canvas that match the chosen pattern*.
 
 ## Scroll mode
 
@@ -71,13 +94,13 @@ The sheet is read-only. It shows the `metadata.frontmatter` part of the canvas f
 
 ## Settings
 
-![The settings page: one card for each tool, with its switch](images/settings.jpg)
+![The settings page in version 0.3.0: one card for each tool, with its switch](images/settings.jpg)
 
-*Settings > Canvas Tools*. Each switch takes effect at once. Click a card for its options.
+*Settings > Canvas Tools*. Each switch takes effect at once. Click a card for its options. The picture was taken before the ruler and the eraser were added.
 
 ## What it changes
 
-The plugin never writes a file itself. Fitting a card changes its size in the open canvas, and Obsidian saves that as it saves a resize by hand. Nothing goes online.
+The plugin never writes a canvas file itself. The tools change the open canvas, and Obsidian saves that as it saves a change by hand. The only files the plugin writes are the copies the ruler and the eraser keep. Nothing goes online.
 
 ## Limits
 
