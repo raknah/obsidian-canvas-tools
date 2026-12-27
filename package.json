@@ -1,6 +1,6 @@
 {
   "name": "obsidian-canvas-tools",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "Small tools for the canvas, each with its own switch: open portals like links, fit cards to their text one by one or all at once, erase lines by a pattern, switch between mouse and trackpad scrolling, and read a canvas's properties.",
   "license": "MIT",

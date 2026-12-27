@@ -31,8 +31,8 @@ function world(cards: Card[], needs: Record<string, number> = {}, top: Record<st
     n.late = 0;
     const r: any = { text: n.text, parsing: false, cancelRender: null, asyncSections: [], rendered: null, renderExtraMinPx: 500, onResize() {},
       get lastText() { return n.late-- > 0 ? null : r.text; } };
-    r.previewEl = { style: { height: '' }, isShown: () => n.isAttached, get clientHeight() { return n.drawn - 2; },
-      get scrollHeight() { return n.late > 0 ? 32 : r.previewEl.style.height ? Math.floor((needs[id] ?? 100) - 2) : Math.max(n.drawn - 2, Math.ceil((needs[id] ?? 100) - 2)); } };
+    r.previewEl = { low: false, addClass: (c: string) => { if (c === 'ctools-measuring') r.previewEl.low = true; }, removeClass: (c: string) => { if (c === 'ctools-measuring') r.previewEl.low = false; }, isShown: () => n.isAttached, get clientHeight() { return n.drawn - 2; },
+      get scrollHeight() { return n.late > 0 ? 32 : r.previewEl.low ? Math.floor((needs[id] ?? 100) - 2) : Math.max(n.drawn - 2, Math.ceil((needs[id] ?? 100) - 2)); } };
     n.child = { previewMode: { renderer: r } };
     n.renderer = r;
     nodes.set(id, n);

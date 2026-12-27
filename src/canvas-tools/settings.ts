@@ -2,7 +2,7 @@
  * Canvas Tools settings: a grid with one card per tool. The card carries the tool's switch and what is set now; opening
  * it shows that tool's options alone. Every change applies at once.
  */
-import { App, Setting } from 'obsidian';
+import { App, Setting, requireApiVersion } from 'obsidian';
 import type CanvasToolsPlugin from './main.ts';
 import { BUILT_IN, compile, keepPattern, patternsOf, type Pattern } from '../core/eraser.ts';
 import { PagedTab, type Card } from '../shared/pages.ts';
@@ -18,7 +18,8 @@ const STARTS: Record<PropertiesSettings['start'], string> = { last: 'As you left
 
 export class ToolsSettingTab extends PagedTab {
   readonly tools: CanvasToolsPlugin;
-  constructor(app: App, plugin: CanvasToolsPlugin) { super(app, plugin); this.tools = plugin; this.icon = 'layout-dashboard'; }
+  protected readonly prefix = 'ctools';
+  constructor(app: App, plugin: CanvasToolsPlugin) { super(app, plugin); this.tools = plugin; if (requireApiVersion('1.11.0')) this.icon = 'layout-dashboard'; }
 
   protected front(el: HTMLElement): void {
     el.createEl('p', { cls: 'ctools-intro', text: 'Small tools for working on canvases. Each has its own switch and takes effect at once. None of them writes to a canvas file by itself: they change the open canvas, and Obsidian saves that as it would a change by hand.' });

@@ -27,13 +27,13 @@ function need(n: CanvasNode, r: Renderer): number {
   try {
     for (let i = 0; i < 8; i++) {
       n.nodeEl.style.setProperty('--canvas-node-height', `${height}px`);
-      r.previewEl.style.height = '1px';
+      r.previewEl.addClass('ctools-measuring');
       const next = r.previewEl.scrollHeight + edge;
       if (next === height) break;
       height = next;
     }
   } finally {
-    r.previewEl.style.height = '';
+    r.previewEl.removeClass('ctools-measuring');
     n.nodeEl.style.setProperty('--canvas-node-height', own);
   }
   // Text can end on part of a pixel and a card can stand on half of one. Neither is reported, and each is enough for a scrollbar.

@@ -29,7 +29,7 @@ All six tools start switched on.
 
 ## Portals
 
-![A canvas about haemoglobinopathies. The large area on the right is a portal showing the whole sickle cell canvas](images/portal.jpg)
+![The canvas Headaches shows the canvas Trigeminal neuralgia inside it. A click opens it, and the way back leads out again](images/portal.gif)
 
 A portal shows one canvas inside another. It comes from [Advanced Canvas](https://github.com/Developer-Mike/obsidian-advanced-canvas), which this tool needs. Two things change:
 
@@ -40,9 +40,11 @@ In the settings you can choose click, double-click or Cmd/Ctrl-click, and whethe
 
 ## Fit cards to their text
 
-![Left: a card with only a heading. Middle: more text, the card has grown and the card below has moved down. Right: after editing, the heading is larger and the card has grown to match](images/fit.jpg)
+![Three lines are written into a card, which grows, and the cards below move down](images/grow.gif)
 
-A card grows as you type, as above. The text on screen is measured, so headings and callouts are included. If your theme draws a card larger than its editor, as in the third picture, the card grows once more when you finish.
+A card grows as you type. The text on screen is measured, so headings and callouts are included. If your theme draws a card larger than its editor, as at the right of the picture below, the card grows once more when you finish.
+
+![Left: a card with only a heading. Middle: more text, the card has grown and the card below has moved down. Right: after editing, the heading is larger and the card has grown to match](images/fit.jpg)
 
 - **Touching cards move along**, within 20 pixels below or to the right, and so on down the chain. Groups and portals never move.
 - **Width** can *grow* up to a maximum (the default, 400 pixels), *fit* the text both ways, or stay *off*.
@@ -51,11 +53,15 @@ Only the card you edit is resized. For the cards you already have, use the ruler
 
 ## Ruler
 
+![Six cards are too tall or cut off. The ruler is pressed, and each fits its text](images/ruler.gif)
+
 The ruler button at the top of a canvas gives every card the height of its text, including cards off screen. The drawn card is measured, so your theme, formulas, pictures and code count. Widths and centres stay.
 
 If cards now overlap, a message names them. Nothing else is moved.
 
 ## Eraser
+
+![Source lines on a canvas are erased with one press](images/eraser.gif)
 
 The eraser button at the top of a canvas takes out every line that matches a pattern: comments, sources, `TODO`, or anything you can describe.
 
@@ -81,7 +87,7 @@ Click **Scroll: Mouse** or **Scroll: Trackpad** in the status bar, or use the co
 
 ## Properties
 
-![A canvas about sickle cell disease. A sheet in its top left corner shows the title, tags, related canvases, date and aliases](images/properties.jpg)
+![A sheet unfolds in the corner of a canvas with its tags and related canvases. One is followed, and the sheet folds away](images/properties.gif)
 
 The button in a canvas's top left corner unfolds a sheet with the canvas's properties. The same button folds it back. For a hotkey, use the command *Show or hide canvas properties*.
 
@@ -110,6 +116,7 @@ The plugin never writes a canvas file itself. The tools change the open canvas, 
 ## Related
 
 - [Custom SRS](https://github.com/raknah/obsidian-custom-srs): spaced repetition on your canvases.
+- [Literature Reader](https://github.com/raknah/obsidian-literature-reader): a PDF beside its note, with every mark in both.
 - [Theme Settings](https://github.com/raknah/obsidian-theme-settings): a settings page for your theme.
 
 The pictures show the author's own theme; the plugin takes its colours from yours. The canvases are one student's study notes, not medical advice.
