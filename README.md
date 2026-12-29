@@ -11,7 +11,7 @@ Six small tools for the [Obsidian](https://obsidian.md) canvas, each with its ow
 | [Scroll mode](#scroll-mode) | Switch between mouse and trackpad scrolling in one click |
 | [Properties](#properties) | Read a canvas's properties on the canvas, and hide them again |
 
-[Install](#install) · [Settings](#settings) · [What it changes](#what-it-changes) · [Limits](#limits) · [Development](#development)
+[Install](#install) · [Keys](#keys) · [Settings](#settings) · [What it changes](#what-it-changes) · [Limits](#limits) · [Development](#development)
 
 ## Install
 
@@ -97,6 +97,10 @@ The button in a canvas's top left corner unfolds a sheet with the canvas's prope
 - **When a canvas opens**, the sheet is as you last left it. You can make it always shown or always hidden instead.
 
 The sheet is read-only. It shows the `metadata.frontmatter` part of the canvas file, which is where [Advanced Canvas](https://github.com/Developer-Mike/obsidian-advanced-canvas) keeps a canvas's properties; use that plugin to add or edit them.
+
+## Keys
+
+The faint **⌘** at the top of a canvas shows the keys that work at that moment, for these tools and for the canvas itself. Point at it to see them, or click to keep the list open. The tools have no hotkeys until you set them: the list leads you to Obsidian's page for that.
 
 ## Settings
 

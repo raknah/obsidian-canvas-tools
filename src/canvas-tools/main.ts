@@ -14,6 +14,7 @@ import { CanvasPropertiesTool, DEFAULT_PROPERTIES, HOVER_SOURCE, type Properties
 import { DEFAULT_RULER, Ruler, type RulerSettings } from './ruler.ts';
 import { DEFAULT_SCROLL, ScrollMode, type ScrollSettings } from './scroll-mode.ts';
 import { ToolsSettingTab } from './settings.ts';
+import { Shortcuts } from './shortcuts.ts';
 import { patternsOf, type Pattern } from '../core/eraser.ts';
 
 export interface ToolsData {
@@ -44,6 +45,7 @@ export default class CanvasToolsPlugin extends Plugin {
   properties: CanvasPropertiesTool | null = null;
   ruler: Ruler | null = null;
   eraser: Eraser | null = null;
+  private shortcuts: Shortcuts | null = null;
 
   portalSettings(): PortalSettings { return { ...DEFAULT_PORTAL, ...this.data.portal }; }
   resizeSettings(): ResizeSettings { return { ...DEFAULT_RESIZE, ...this.data.resize }; }
@@ -81,6 +83,10 @@ export default class CanvasToolsPlugin extends Plugin {
       id: 'erase-lines', name: 'Erase the lines on this canvas that match the chosen pattern',
       checkCallback: (checking) => !!this.eraser && this.eraser.runActive(checking),
     });
+    this.addCommand({
+      id: 'show-shortcuts', name: 'Show or hide the keyboard shortcuts',
+      checkCallback: (checking) => !!this.shortcuts && this.shortcuts.toggleActive(checking),
+    });
     this.registerHoverLinkSource(HOVER_SOURCE, { display: 'Canvas properties', defaultMod: true });
 
     this.autoResize = new AutoResize(this, () => this.resizeSettings());
@@ -90,6 +96,10 @@ export default class CanvasToolsPlugin extends Plugin {
     this.setProperties(this.propertiesSettings().enabled);
     this.setRuler(this.rulerSettings().enabled);
     this.setEraser(this.eraserSettings().enabled);
+    // Last: Obsidian puts each new button before the ones that are there.
+    this.shortcuts = this.addChild(new Shortcuts(this, () => ({
+      portal: this.portalSettings(), portals: this.hasPlugin('advanced-canvas'), ruler: !!this.ruler, eraser: !!this.eraser, properties: !!this.properties, scroll: !!this.scrollMode,
+    })));
     this.addSettingTab(new ToolsSettingTab(this.app, this));
   }
 

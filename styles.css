@@ -32,6 +32,37 @@
 .ctools-body > .ctools-subhead:first-child { margin-top: 0; }
 .ctools-reset-row { margin-top: var(--size-4-6); }
 
+/* The keyboard reminder (src/shared/reminder.ts): one faint symbol, and the shortcuts under it. Built into each plugin under
+   its own prefix. Every colour is the theme's. */
+.ctools-keyspot.ctools-keyspot { color: var(--text-faint); transition: color .14s ease, background-color .14s ease; }
+.ctools-keyspot.ctools-keyspot:is(:hover, :focus-visible, [aria-expanded='true']) { color: var(--text-normal); background: color-mix(in srgb, var(--text-normal) 8%, transparent); }
+.ctools-keyspot.ctools-keyspot:focus-visible { outline: 2px solid var(--background-modifier-border-focus); outline-offset: -2px; box-shadow: none; }
+.ctools-keyspot svg { color: inherit; }
+.ctools-keyname { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ctools-keylist {
+  display: flex; flex-direction: column; gap: 12px; position: absolute; z-index: var(--layer-popover); box-sizing: border-box; width: max-content; min-width: min(216px, 100% - 16px); max-width: calc(100% - 16px); padding: 10px 10px 10px 16px; overflow-y: auto; border-radius: 16px;
+  background: var(--background-primary); border: 1px solid var(--background-modifier-border); box-shadow: var(--shadow-l); font: 13px/20px var(--font-interface); letter-spacing: 0; color: var(--text-normal); text-align: start; cursor: default; user-select: none;
+  animation: ctools-keyopen .16s cubic-bezier(.2, .8, .2, 1);
+}
+.theme-dark .ctools-keylist { background: color-mix(in srgb, var(--text-normal) 6%, var(--background-primary)); }
+@keyframes ctools-keyopen { from { opacity: 0; transform: scale(.97); } }
+.ctools-keylist > * { flex: none; }
+.ctools-keylist dl { display: grid; gap: 4px; margin: 0; }
+.ctools-keylist dl > div, .ctools-keymore { display: flex; align-items: center; justify-content: space-between; gap: 5px; min-height: 22px; }
+/* the air between words and keys: in a narrow pane it goes first, then the words wrap */
+.ctools-keylist dl > div::before, .ctools-keymore::before { content: ''; order: 1; flex: 0 1000 24px; }
+.ctools-keylist dd, .ctools-keymore button { order: 2; }
+.ctools-keylist dt { min-width: 0; margin: 0; font-weight: 400; color: inherit; }
+.ctools-keylist dd { flex: none; display: flex; align-items: center; gap: 3px; margin: 0; }
+.ctools-keylist kbd {
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 22px; height: 22px; margin: 0; padding: 0 6px; border: 0; border-radius: 6px; box-shadow: none;
+  background: color-mix(in srgb, var(--text-normal) 8%, transparent); color: inherit; font: 500 12px/1 var(--font-interface); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.ctools-keylist dd span { padding: 0 2px; font-size: 12px; color: var(--text-muted); }
+.ctools-keymore button { flex: none; height: 22px; margin-inline-end: -4px; min-height: 0; padding: 0 6px; border: 0; border-radius: 6px; background: none; box-shadow: none; font: inherit; font-size: 12px; color: var(--text-muted); cursor: pointer; }
+.ctools-keymore button:is(:hover, :focus-visible) { color: var(--text-normal); background: color-mix(in srgb, var(--text-normal) 8%, transparent); }
+@media (prefers-reduced-motion: reduce) { .ctools-keylist { animation: none; } .ctools-keyspot.ctools-keyspot { transition: none; } }
+
 /* Canvas Tools. Obsidian theme variables only, so it follows any theme in light and dark.
    Every rule hangs off a body class the tool sets while it is on, so turning a tool off in
    Settings removes its styling at once, without a reload. */

@@ -97,7 +97,7 @@ export class PortalOpen extends Component {
 
   /** The canvas whose view contains this event, so clicks resolve in split panes and popout windows too. */
   private canvasFromEvent(e: MouseEvent): Canvas | null {
-    if ((e.target as Element | null)?.closest?.(`.${SHEET}`)) return null; // the properties sheet lies over the canvas, not in it
+    if ((e.target as Element | null)?.closest?.(`.${SHEET}, .ctools-keylist`)) return null; // the properties sheet and the list of shortcuts lie over the canvas, not in it
     for (const leaf of this.plugin.app.workspace.getLeavesOfType('canvas')) {
       const el = leaf.view?.containerEl;
       // No instanceof: a pop-out window has a Node class of its own.
