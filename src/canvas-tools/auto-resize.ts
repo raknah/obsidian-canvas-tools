@@ -51,7 +51,8 @@ export class AutoResize {
   private readonly settings: () => ResizeSettings;
   private measure: CanvasRenderingContext2D | null = null;
   private readonly save = debounce((c: Canvas) => c.requestSave(), 250, true);
-  private frame = 0;
+  /** Takes back the look that is waiting for the next frame. */
+  private stop = (): void => {};
   /** Cards this tool has sized: only these are looked at again when their editor closes. */
   private readonly fitted = new WeakSet<CanvasNode>();
   constructor(plugin: Plugin, settings: () => ResizeSettings) { this.plugin = plugin; this.settings = settings; }
@@ -70,9 +71,10 @@ export class AutoResize {
       if (!this.settings().enabled) return;
       const node = (u.state.field(editorInfoField, false) as unknown as { node?: CanvasNode } | undefined)?.node;
       if (!node?.canvas) return;
-      // after the editor has laid the change out, once per frame
-      cancelAnimationFrame(this.frame);
-      this.frame = requestAnimationFrame(() => this.fit(node, u.view));
+      // after the editor has laid the change out, once per frame of its own window
+      this.stop();
+      const { win } = u.view.dom, frame = win.requestAnimationFrame(() => this.fit(node, u.view));
+      this.stop = () => win.cancelAnimationFrame(frame);
     }));
     // An editor that closes: the card now shows its drawn text.
     const closed = (n: CanvasNode) => { if (this.fitted.has(n)) this.settle(n); };
@@ -98,7 +100,7 @@ export class AutoResize {
   /** The tool's CSS (no scrollbar flash while a card grows) applies only while it is on. */
   applyBodyClass(): void { for (const d of this.pages()) d.body.toggleClass(FIT, this.settings().enabled); }
 
-  unload(): void { cancelAnimationFrame(this.frame); for (const d of this.pages()) d.body.removeClass(FIT); }
+  unload(): void { this.stop(); for (const d of this.pages()) d.body.removeClass(FIT); }
 
   /** The page of the main window and of every pop-out. */
   private pages(): Set<Document> {
