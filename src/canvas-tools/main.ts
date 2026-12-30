@@ -47,7 +47,7 @@ export interface ToolsData {
 
 /** The SRS plugin's id; before 2026-12-21 the tools lived in it and kept their settings in its data.json. */
 const SRS_ID = 'canvas-srs';
-export const ADVANCED = 'advanced-canvas';
+const ADVANCED = 'advanced-canvas';
 /** Community plugins these tools replace: running both would double every click. */
 const REPLACED: Record<string, string> = {
   'canvas-portal-open': 'Canvas Portal Open',

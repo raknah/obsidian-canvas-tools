@@ -5,7 +5,7 @@
  * choosing a colour does, and Obsidian saves it.
  */
 import { Component, Platform, setIcon, setTooltip } from 'obsidian';
-import { arrowPoints, CARD_STYLES, isOutline, LINE_STYLES, styleOf, withStyle, type Style } from '../core/canvas-styles.ts';
+import { arrowPoints, CARD_STYLES, isOutline, LINE_STYLES, nudge, styleOf, withStyle, type Style } from '../core/canvas-styles.ts';
 import { isEdge, type Canvas, type CanvasHook, type Data, type Edge, type Node, type Part } from './hook.ts';
 
 export interface LookSettings {
@@ -79,7 +79,9 @@ export class Look extends Component implements Part {
       brush.addClass('is-active'); brush.setAttribute('aria-expanded', 'true');
       this.fill(panel, c, all, styles, close);
       // Over the bar if there is room: under it, it would hide the card being styled.
-      panel.toggleClass('is-above', bar.getBoundingClientRect().top - panel.offsetHeight - 10 > c.wrapperEl.getBoundingClientRect().top);
+      const room = c.wrapperEl.getBoundingClientRect(), box = panel.getBoundingClientRect();
+      panel.toggleClass('is-above', bar.getBoundingClientRect().top - panel.offsetHeight - 10 > room.top);
+      panel.setCssProps({ '--ctools-nudge': `${nudge(box.left, box.right, room.left, room.right)}px` }); // on a phone, a card at the edge
     });
     // Another button of the bar takes over.
     bar.addEventListener('click', (e) => { const b = (e.target as Element).closest('button.clickable-icon'); if (panel && b && b !== brush && b.parentElement === bar) close(); }, { capture: true });

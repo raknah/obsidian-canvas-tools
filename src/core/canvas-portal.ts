@@ -11,7 +11,7 @@ export interface PortalData { nodes?: PortalNode[]; edges?: PortalEdge[] }
 export interface Rect { x: number; y: number; width: number; height: number }
 export type Side = 'top' | 'right' | 'bottom' | 'left';
 
-export const PADDING = 50, SMALLEST = 200;
+const PADDING = 50, SMALLEST = 200;
 
 /** A card of the picture, at its place inside the portal. `from` is the canvas it is in; `open` says its own content is drawn as well.
  *  `depth`: 0 in the canvas itself, 1 in a portal in it, and so on. What is deeper lies on top. */

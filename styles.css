@@ -189,7 +189,7 @@ body.ctools-fit .markdown-source-view.mod-inside-iframe > .cm-editor > .cm-scrol
 .canvas-edges g.ctools-lit path.canvas-display-path { stroke-width: calc(5.5px * var(--zoom-multiplier)); }
 
 /* The brush's panel, under the bar like Obsidian's colours: one row for each kind of style. */
-.canvas-submenu.ctools-styles { flex-direction: column; gap: 2px; width: max-content; padding: 6px; }
+.canvas-submenu.ctools-styles { flex-direction: column; gap: 2px; width: max-content; padding: 6px; margin-left: var(--ctools-nudge, 0); }
 .canvas-submenu.ctools-styles.is-above { top: auto; bottom: calc(100% + 5px); }
 .ctools-styles-row { display: flex; gap: 1px; }
 .ctools-styles-row + .ctools-styles-row { padding-top: 3px; border-top: 1px solid var(--background-modifier-border); }

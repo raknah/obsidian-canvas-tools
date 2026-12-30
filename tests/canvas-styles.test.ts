@@ -1,7 +1,7 @@
 // SPEC 38.1: styles of cards and lines keep the file format of Advanced Canvas, and lose nothing in it.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { arrowPoints, CARD_STYLES, isOutline, LINE_STYLES, PLAIN_ARROW, styleOf, withStyle } from '../src/core/canvas-styles.ts';
+import { arrowPoints, CARD_STYLES, isOutline, LINE_STYLES, nudge, PLAIN_ARROW, styleOf, withStyle } from '../src/core/canvas-styles.ts';
 import { fromAdvanced } from '../src/core/canvas-import.ts';
 
 const [border, align, shape] = CARD_STYLES, [, arrow] = LINE_STYLES;
@@ -37,4 +37,13 @@ test('settings of Advanced Canvas are taken over as far as they have a place, an
   for (const none of [null, undefined, 'x', {}, { defaultTextNodeDimensions: ['a', 2], minNodeSize: -4 }]) assert.deepEqual(fromAdvanced(none), {});
   assert.deepEqual(fromAdvanced({ edgeHighlightEnabled: false }), { look: { highlight: 'off' } });
   assert.deepEqual(fromAdvanced({ edgeHighlightEnabled: true, highlightIncomingEdges: false }), { look: { highlight: 'out' } });
+});
+
+test('the style menu of a card at the edge of a phone is moved onto the screen, and no further', () => {
+  assert.equal(nudge(30, 371, 0, 402), 0, 'it fits: left alone');
+  assert.equal(nudge(-49, 292, 0, 402), 57, 'off the left: to 8 from the edge');
+  assert.equal(nudge(120, 461, 0, 402), -67, 'off the right: to 8 from the edge');
+  assert.equal(nudge(100, 520, 0, 402), -92, 'wider than the screen: its left side shows, where its rows begin');
+  assert.equal(nudge(310, 651, 300, 1500), 0, 'beside an open sidebar the room starts later');
+  assert.equal(nudge(302, 643, 300, 1500), 6);
 });

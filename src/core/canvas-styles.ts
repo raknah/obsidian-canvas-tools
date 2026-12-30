@@ -66,3 +66,10 @@ export const PLAIN_ARROW = '0,0 6.5,10.4 -6.5,10.4';
 export const arrowPoints = (arrow: string | null): string => (arrow && ARROWS[arrow]) || PLAIN_ARROW;
 /** Heads that are drawn as an outline over the line. */
 export const isOutline = (arrow: string | null): boolean => !!arrow?.endsWith('-outline');
+
+/** How far a box from `left` to `right` must move sideways to lie between `min` and `max` with `margin` to spare: on a phone a menu
+ *  centred on a card at the edge of the screen would run off it. A box wider than the room is put against the left. */
+export function nudge(left: number, right: number, min: number, max: number, margin = 8): number {
+  if (left < min + margin || right - left > max - min - 2 * margin) return Math.round(min + margin - left);
+  return right > max - margin ? Math.round(max - margin - right) : 0;
+}
