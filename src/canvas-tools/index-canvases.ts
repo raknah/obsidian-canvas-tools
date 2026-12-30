@@ -11,7 +11,7 @@
  * canvas that would destroy the file, so while it runs canvases have no properties.
  */
 import { Component, Notice, parseYaml, stringifyYaml, TFile, type Plugin } from 'obsidian';
-import { cacheOf, canvasText, propertiesIn, relinked, withProperties, type CanvasCache, type Entry, type PropertyLink } from '../core/canvas-index.ts';
+import { cacheOf, canvasText, listed, propertiesIn, relinked, withProperties, type CanvasCache, type Entry, type Found, type PropertyLink } from '../core/canvas-index.ts';
 import { frontmatterOf } from '../core/meta.ts';
 import { after, owner, wrap } from './patch.ts';
 import type { View } from './hook.ts';
@@ -185,7 +185,7 @@ export class IndexCanvases extends Component {
     look();
   }
 
-  /** A canvas is found by its tags and properties too, listed without an excerpt since they stand in no card. */
+  /** A canvas is found by its tags and properties too, listed without an excerpt of its text since that stands in no card. */
   private patchSearch(view: object): void {
     const start = owner(view, 'startSearch');
     if (!start || this.seen.has(start)) return;
@@ -200,7 +200,7 @@ export class IndexCanvases extends Component {
         let all = ''; // empty when the query asks for no text
         if (text) try { all = ((JSON.parse(text) as { nodes?: { text?: string }[] }).nodes ?? []).map((n) => n.text ?? '').join('\n\n'); } catch { return found; }
         const asNote = { path: file.path, name: file.name, basename: file.basename, extension: 'md', stat: file.stat };
-        return before.call(this, asNote, all) === null ? null : {};
+        return listed(before.call(this, asNote, all) as Found | null);
       })(this)));
     };
     queries((view as { searchQuery?: object }).searchQuery);

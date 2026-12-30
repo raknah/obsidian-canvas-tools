@@ -97,3 +97,11 @@ function lines(v: unknown): string[] {
   out.push(list ? ']' : '}');
   return out;
 }
+
+/** What Obsidian's search keeps of a match: where the words stand in the text, and which properties matched. */
+export interface Found { content?: unknown[]; properties?: unknown[] }
+/**
+ * A canvas that matches as a note would: the properties that matched are kept, so that search counts it as a note is counted;
+ * where its words stand is left out, since that text stands in no file. `null` stays no match.
+ */
+export const listed = (found: Found | null): Found | null => found === null ? null : { content: [], properties: found.properties ?? [] };

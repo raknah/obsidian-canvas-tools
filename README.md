@@ -34,6 +34,8 @@ All tools start switched on, except *New cards*.
 
 ![A card is selected. The brush in the bar above it opens a panel with borders, alignment and shapes, each drawn as it looks](images/styles.jpg)
 
+![With the brush a card becomes a dashed pill, and the line beside it becomes dashed with a bar for a head](images/brush.gif)
+
 Select a card or a line and press the brush.
 
 - **Cards**: border (solid, dashed, dotted, none), alignment, and eight shapes such as a pill, a circle or a diamond.
@@ -47,7 +49,7 @@ Press *Use this size and style for new cards* in the brush, or set sizes, border
 
 ## Portals
 
-![The canvas Headaches shows the canvas Trigeminal neuralgia inside it. A click opens it, and the way back leads out again](images/portal.gif)
+![The canvas Headache shows the canvas Trigeminal neuralgia inside it. A card in it is clicked, and its own canvas opens at that card](images/portal.gif)
 
 A portal shows a whole canvas inside a card. To make one, put a canvas on your canvas, select it and press the door in the bar above it.
 
@@ -60,6 +62,8 @@ A portal shows a whole canvas inside a card. To make one, put a canvas on your c
 In the settings you can choose click, double-click or Cmd/Ctrl-click, and whether it opens in a new tab. The command *Open the canvas behind the selected portal* does the same from the keyboard.
 
 ## Find a card
+
+![The word nausea is typed into the search of a canvas of twelve causes of headache. Four cards stay bright, the others step back, and Enter goes from one to the next](images/find.gif)
 
 Press Cmd/Ctrl + F on a canvas, or use the command *Find a card on this canvas*. Cards that do not match step back. Enter goes to the next one, Shift + Enter to the one before, Esc closes.
 
@@ -114,7 +118,7 @@ Click **Scroll: Mouse** or **Scroll: Trackpad** in the status bar, or use the co
 
 ## Properties
 
-![A sheet unfolds in the corner of a canvas with its tags and related canvases. One is followed, and the sheet folds away](images/properties.gif)
+![A sheet unfolds in the corner of a canvas with its tags and related canvases. One is followed, then a tag is pressed and search lists the canvases that carry it](images/properties.gif)
 
 The button in a canvas's top left corner unfolds a sheet with the canvas's properties. The same button folds it back. For a hotkey, use the command *Show or hide canvas properties*.
 
