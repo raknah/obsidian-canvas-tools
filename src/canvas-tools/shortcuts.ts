@@ -9,12 +9,13 @@ import { hotkeysOf, openHotkeys, Reminder } from '../shared/reminder.ts';
 import type { PortalSettings } from './portal-open.ts';
 
 /** What the list needs to know of the tools. */
-export interface ToolKeys { portal: PortalSettings; portals: boolean; ruler: boolean; eraser: boolean; properties: boolean; scroll: boolean }
+export interface ToolKeys { portal: PortalSettings; portals: boolean; ruler: boolean; eraser: boolean; properties: boolean; scroll: boolean; find: boolean }
 /** The part of Obsidian's scope that says which keys a view has; not published. */
 type Known = Scope & { keys?: { modifiers: string | null; key: string | null }[] };
 
 /** How a portal opens, as it is set. */
 export function portalRows({ trigger, newTab }: PortalSettings): Row[] {
+  if (trigger === 'never') return [];
   const press = trigger === 'dblclick' ? 'double click' : 'click';
   if (trigger === 'mod') return [['Open a portal', '~Mod+click']];
   return [['Open a portal', `~${press}`], ...(newTab === 'mod' ? [['In a new tab', `~Mod+${press}`]] as Row[] : [])];
@@ -79,6 +80,7 @@ export class Shortcuts extends Component {
       t.portals && t.portal.enabled ? portalRows(t.portal) : [],
       [...(has('Shift', '1') ? [['Zoom to fit', 'Shift+1']] as Row[] : []), ...(has('Shift', '2') ? [['Zoom to the selection', 'Shift+2']] as Row[] : []), ['Move the canvas', ' ', '~drag'],
         ...(has('', 'ArrowLeft') ? [['Move the card', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']] as Row[] : [])],
+      t.find ? [['Find a card', ...hotkeysOf(this.plugin.app, 'editor:open-search')]] as Row[] : [],
       this.commands().map(([what, id]): Row => [what, ...this.his(id)]),
     ];
   }

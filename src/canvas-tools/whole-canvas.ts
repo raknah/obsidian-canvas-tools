@@ -89,7 +89,7 @@ export abstract class WholeCanvas extends Component {
 
   /** The command, offered while a canvas is in front. */
   runActive(checking: boolean): boolean {
-    const view = this.plugin.app.workspace.getActiveViewOfType(ItemView) as CanvasView | null;
+    const view = this.plugin.app.workspace.getActiveViewOfType(ItemView);
     if (!view || view.getViewType() !== 'canvas') return false;
     if (!checking) void this.run(view);
     return true;

@@ -18,7 +18,7 @@ function toolsHarness(files: Record<string, string>, dir = TOOLS, theme = '') {
   class Component {
     onload() {} onunload() {}
     load() { this.onload(); } unload() { this.onunload(); }
-    register() {} registerEvent() {} registerDomEvent() {} registerInterval() {}
+    register() {} registerEvent() {} registerObsidianProtocolHandler() {} registerDomEvent() {} registerInterval() {}
     addChild<T extends Component>(c: T): T { calls.push(`child:${c.constructor.name}`); c.load(); return c; }
     removeChild<T extends Component>(c: T): T { calls.push(`unchild:${c.constructor.name}`); c.unload(); return c; }
   }
@@ -29,7 +29,7 @@ function toolsHarness(files: Record<string, string>, dir = TOOLS, theme = '') {
   };
   class Plugin extends Component {
     manifest = { id: 'some-id', name: 'Some name' };
-    app = { vault: { configDir: '.obsidian', adapter, getConfig: () => theme }, workspace: { onLayoutReady: () => calls.push('onLayoutReady'), getLeavesOfType: () => [], on: () => ({}) } };
+    app = { loadLocalStorage: () => null, saveLocalStorage() {}, metadataCache: {}, fileManager: {}, vault: { configDir: '.obsidian', adapter, getConfig: () => theme, on: () => ({}) }, workspace: { onLayoutReady: () => calls.push('onLayoutReady'), getLeavesOfType: () => [], on: () => ({}) } };
     async loadData() { return null; }
     async saveData(d: unknown) { saved = d; calls.push('saveData'); }
     addCommand(c: { id: string }) { calls.push(`command:${c.id}`); }
@@ -53,8 +53,8 @@ function toolsHarness(files: Record<string, string>, dir = TOOLS, theme = '') {
 test('Canvas Tools: loads with every tool on, registers its commands once, and writes no file', { skip: !existsSync(join(TOOLS, 'main.js')) && 'run npm run build first' }, async () => {
   const h = toolsHarness({});
   await h.plugin.onload();
-  assert.deepEqual(h.calls.sort(), ['child:CanvasPropertiesTool', 'child:Eraser', 'child:PortalOpen', 'child:Ruler', 'child:ScrollMode', 'child:Shortcuts', 'command:erase-lines', 'command:fit-all-cards', 'command:open-selected-portal', 'command:show-shortcuts', 'command:toggle-canvas-properties', 'command:toggle-canvas-scroll-mode',
-    'editor-extension', 'editor-extension', ...Array(7).fill('onLayoutReady'), 'settings']);
+  assert.deepEqual(h.calls.sort(), ['child:CanvasHook', 'child:CanvasPropertiesTool', 'child:Eraser', 'child:Find', 'child:IndexCanvases', 'child:Look', 'child:PortalOpen', 'child:Portals', 'child:Ruler', 'child:ScrollMode', 'child:Shortcuts', 'command:erase-lines', 'command:find-card', 'command:fit-all-cards', 'command:open-selected-portal', 'command:show-shortcuts', 'command:toggle-canvas-properties', 'command:toggle-canvas-scroll-mode', 'command:toggle-portal',
+    'editor-extension', 'editor-extension', ...Array(8).fill('onLayoutReady'), 'settings']);
   assert.deepEqual(h.writes, []);
   // Turning a tool off unloads it; turning it on again loads a fresh one.
   h.plugin.setPortal(false);
@@ -62,7 +62,7 @@ test('Canvas Tools: loads with every tool on, registers its commands once, and w
   assert.deepEqual(h.calls.filter((c) => c.includes('PortalOpen')), ['child:PortalOpen', 'unchild:PortalOpen', 'child:PortalOpen']);
   const manifest = JSON.parse(readFileSync(join(TOOLS, 'manifest.json'), 'utf-8'));
   assert.equal(manifest.id, 'canvas-tools');
-  assert.equal(manifest.isDesktopOnly, true);
+  assert.equal(manifest.isDesktopOnly, false); // since 0.6.0
 });
 
 test('Canvas Tools: first start copies portal and resize settings from the SRS plugin\'s data.json, read only', { skip: !existsSync(join(TOOLS, 'main.js')) && 'run npm run build first' }, async () => {

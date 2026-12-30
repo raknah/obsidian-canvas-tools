@@ -1,7 +1,6 @@
 /**
  * Portal open.
- * Advanced Canvas renders a portal's nodes as real, editable nodes in the host canvas; editing them
- * there edits another file through a view of it. This makes portal content inert and turns the
+ * A portal shows another canvas. This makes portal content inert and turns the
  * portal into a link: click it and land in the source canvas, where the edit belongs.
  * Hit-testing goes through canvas.posFromEvt and node rectangles, not the DOM. Not treated as
  * "open": a click that ended a drag, Shift or Alt clicks (selection gestures), and a click on a
@@ -9,13 +8,14 @@
  * Locking is CSS (styles.css, body.ctools-lock-portals). Links inside portal content still work.
  */
 import { Component, Notice, TextFileView, type Plugin } from 'obsidian';
+import { FIND } from './find.ts';
 import { SHEET } from './properties.ts';
 
 export interface PortalSettings {
   /** The tool as a whole. DEFAULT on (it replaced a plugin you had on). */
   enabled: boolean;
   lockPortalContent: boolean;
-  trigger: 'click' | 'dblclick' | 'mod';
+  trigger: 'click' | 'dblclick' | 'mod' | 'never';
   newTab: 'never' | 'mod' | 'always';
   cursorHint: boolean;
   dragTolerance: number;
@@ -28,14 +28,21 @@ interface Canvas {
   nodes: Map<string, CanvasNode>; wrapperEl?: HTMLElement; view?: { file?: { path: string } };
   posFromEvt?(e: MouseEvent): { x: number; y: number }; getData(): { nodes?: NodeData[] }; getSelectionData(): { nodes?: NodeData[] };
 }
-type Portal = { node: CanvasNode; d: NodeData };
+type Portal = { d: NodeData };
 
 export class PortalOpen extends Component {
   private down: { x: number; y: number } | null = null;
   private live = false;
   private readonly plugin: Plugin;
   private readonly settings: () => PortalSettings;
-  constructor(plugin: Plugin, settings: () => PortalSettings) { super(); this.plugin = plugin; this.settings = settings; }
+  /** Portals that lie inside a portal, where they are drawn. */
+  readonly inner: (canvas: unknown) => NodeData[];
+  /** The card inside a portal at a place, so that a click on it leads to that very card. */
+  readonly cardAt: (canvas: unknown, at: { x: number; y: number }) => { path: string; id: string } | null;
+  constructor(plugin: Plugin, settings: () => PortalSettings, drawn?: Pick<PortalOpen, 'inner' | 'cardAt'>) {
+    super(); this.plugin = plugin; this.settings = settings;
+    this.inner = drawn?.inner ?? (() => []); this.cardAt = drawn?.cardAt ?? (() => null);
+  }
 
   /** Loaded as a child of the plugin while the tool is on; everything registered here goes when it is turned off. */
   onload(): void {
@@ -59,11 +66,11 @@ export class PortalOpen extends Component {
     this.registerDomEvent(doc, 'mousedown', (e) => { this.down = { x: e.clientX, y: e.clientY }; }, true);
     this.registerDomEvent(doc, 'click', (e) => {
       const t = this.settings().trigger;
-      if (t === 'dblclick' || (t === 'mod' && !(e.metaKey || e.ctrlKey))) return;
+      if (t === 'dblclick' || t === 'never' || (t === 'mod' && !(e.metaKey || e.ctrlKey))) return;
       this.maybeOpen(e);
     });
     this.registerDomEvent(doc, 'dblclick', (e) => { if (this.settings().trigger === 'dblclick') this.maybeOpen(e); });
-    this.registerDomEvent(doc, 'mousemove', (e) => { if (this.settings().cursorHint) this.hint(e); });
+    this.registerDomEvent(doc, 'mousemove', (e) => { if (this.settings().cursorHint && this.settings().trigger !== 'never') this.hint(e); });
   }
 
   /** The command: open the canvas behind the selected portal. False when there is none (the palette hides it). */
@@ -97,7 +104,7 @@ export class PortalOpen extends Component {
 
   /** The canvas whose view contains this event, so clicks resolve in split panes and popout windows too. */
   private canvasFromEvent(e: MouseEvent): Canvas | null {
-    if ((e.target as Element | null)?.closest?.(`.${SHEET}, .ctools-keylist`)) return null; // the properties sheet and the list of shortcuts lie over the canvas, not in it
+    if ((e.target as Element | null)?.closest?.(`.${SHEET}, .${FIND}, .ctools-keylist, .canvas-menu`)) return null; // these lie over the canvas, not in it
     for (const leaf of this.plugin.app.workspace.getLeavesOfType('canvas')) {
       const el = leaf.view?.containerEl;
       // No instanceof: a pop-out window has a Node class of its own.
@@ -106,7 +113,7 @@ export class PortalOpen extends Component {
     return null;
   }
 
-  private portals(c: Canvas): Portal[] { return [...c.nodes.values()].map((node) => ({ node, d: node.getData() })).filter((o) => o.d?.portal && o.d.file); }
+  private portals(c: Canvas): Portal[] { return [...[...c.nodes.values()].map((n) => n.getData()), ...this.inner(c)].filter((d) => d?.portal && d.file).map((d) => ({ d })); }
   private selectedPortal(c: Canvas): Portal | null {
     const ids = new Set((c.getSelectionData().nodes ?? []).map((d) => d.id));
     return this.portals(c).find((o) => ids.has(o.d.id)) ?? null;
@@ -146,16 +153,17 @@ export class PortalOpen extends Component {
     if (!c || !pos || !portal || this.hostNodeAt(c, pos, portal.d.id)) return;
     e.preventDefault();
     e.stopPropagation();
-    void this.open(c, portal, e.metaKey || e.ctrlKey);
+    const card = this.cardAt(c, pos), id = card && card.path === portal.d.file ? card.id : '';
+    void this.open(c, portal, e.metaKey || e.ctrlKey, id);
   }
 
-  private async open(c: Canvas, portal: Portal, mod: boolean): Promise<void> {
+  private async open(c: Canvas, portal: Portal, mod: boolean, card = ''): Promise<void> {
     const path = portal.d.file!;
     const from = c.view?.file?.path ?? '';
     const s = this.settings();
     const newTab = s.newTab === 'always' || (s.newTab === 'mod' && mod);
     if (!this.plugin.app.metadataCache.getFirstLinkpathDest(path, from)) { new Notice(`That portal points at "${path}", which is not in the vault.`, 8000); return; }
-    try { await this.plugin.app.workspace.openLinkText(path, from, newTab); }
+    try { await this.plugin.app.workspace.openLinkText(card ? `${path}#${card}` : path, from, newTab); }
     catch (err) { console.error('[portal open]', err); new Notice(`Could not open ${path}: ${(err as Error).message}`, 8000); }
   }
 }

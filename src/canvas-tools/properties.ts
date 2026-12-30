@@ -9,7 +9,7 @@
  * never moves, zooms or edits the canvas. This tool reads the file through the vault and writes nothing
  * but its own settings.
  */
-import { Component, Keymap, setIcon, setTooltip, type Plugin, type TFile, type WorkspaceLeaf } from 'obsidian';
+import { Component, Keymap, Platform, setIcon, setTooltip, type Plugin, type TFile, type WorkspaceLeaf } from 'obsidian';
 import { hiddenKeys, readProperties, type CanvasProperties, type PropertyItem, type PropertyRow } from '../core/properties.ts';
 
 export interface PropertiesSettings {
@@ -110,7 +110,8 @@ export class CanvasPropertiesTool extends Component {
   }
 
   private make(view: CanvasView): Sheet {
-    const el = view.contentEl.createDiv({ cls: `${SHEET} canvas-control-group mod-raised` });
+    // A phone draws Obsidian's groups of buttons itself and hides them on the page, so there the sheet is not one of them.
+    const el = view.contentEl.createDiv({ cls: Platform.isPhone ? SHEET : `${SHEET} canvas-control-group mod-raised` });
     const head = el.createDiv({ cls: 'ctools-props-head' });
     const button = head.createEl('button', { cls: 'clickable-icon ctools-props-button' });
     setIcon(button, 'list');

@@ -1,21 +1,24 @@
 # Canvas Tools
 
-Six small tools for the [Obsidian](https://obsidian.md) canvas, each with its own switch.
+Tools for the [Obsidian](https://obsidian.md) canvas, each with its own switch. They need no other plugin.
 
 | Tool | What it does |
 | --- | --- |
-| [Portals](#portals) | Click a canvas shown inside another canvas to open it |
+| [Styles](#styles) | Borders, alignment and shapes for cards, dashes and arrow heads for lines |
+| [New cards](#new-cards) | The size and style a new card begins with |
+| [Portals](#portals) | Show a whole canvas inside a card, and click through to it |
+| [Find a card](#find-a-card) | Search the canvas you are on |
 | [Fit cards to their text](#fit-cards-to-their-text) | A card grows as you type and pushes the cards it touches |
 | [Ruler](#ruler) | Give every card on a canvas the height of its text, in one click |
 | [Eraser](#eraser) | Take out every line that matches a pattern, in one click |
 | [Scroll mode](#scroll-mode) | Switch between mouse and trackpad scrolling in one click |
-| [Properties](#properties) | Read a canvas's properties on the canvas, and hide them again |
+| [Properties](#properties) | Read them on the canvas, and use them in search, tags, Bases and the graph |
 
-[Install](#install) · [Keys](#keys) · [Settings](#settings) · [What it changes](#what-it-changes) · [Limits](#limits) · [Development](#development)
+[Install](#install) · [Keys](#keys) · [From Advanced Canvas](#from-advanced-canvas) · [Settings](#settings) · [What it changes](#what-it-changes) · [Limits](#limits) · [Development](#development)
 
 ## Install
 
-Needs Obsidian 1.8.7 or later, on a computer. It does not run on phones or tablets.
+Needs Obsidian 1.8.7 or later. It also runs on phones and tablets since 0.6.0; that has been tried on an iPhone simulator, not yet on a real phone.
 
 **By hand**
 
@@ -25,18 +28,42 @@ Needs Obsidian 1.8.7 or later, on a computer. It does not run on phones or table
 
 **With [BRAT](https://github.com/TfTHacker/obsidian42-brat)**: *Add beta plugin*, then this repository's address.
 
-All six tools start switched on.
+All tools start switched on, except *New cards*.
+
+## Styles
+
+![A card is selected. The brush in the bar above it opens a panel with borders, alignment and shapes, each drawn as it looks](images/styles.jpg)
+
+Select a card or a line and press the brush.
+
+- **Cards**: border (solid, dashed, dotted, none), alignment, and eight shapes such as a pill, a circle or a diamond.
+- **Lines**: solid, dashed or dotted, and the arrow head.
+- **Several at once**: a style goes to everything that is selected.
+- **The lines of a selected card** light up. In the settings: all of them, only those going out, or none.
+
+## New cards
+
+Press *Use this size and style for new cards* in the brush, or set sizes, border and alignment in the settings. Cards you have stay as they are.
 
 ## Portals
 
 ![The canvas Headaches shows the canvas Trigeminal neuralgia inside it. A click opens it, and the way back leads out again](images/portal.gif)
 
-A portal shows one canvas inside another. It comes from [Advanced Canvas](https://github.com/Developer-Mike/obsidian-advanced-canvas), which this tool needs. Two things change:
+A portal shows a whole canvas inside a card. To make one, put a canvas on your canvas, select it and press the door in the bar above it.
 
-- **Click a portal** and its own canvas opens. A portal inside a portal works too: the smallest one under the pointer wins.
-- **What is inside is locked**, so you cannot move or edit it by accident. Links inside still work.
+- **Always up to date**: it changes as its own canvas does.
+- **Click a card in it** and its canvas opens at that very card. A portal inside a portal works too: the smallest one under the pointer wins.
+- **What is inside cannot be moved or edited** by accident. Links inside still work.
+- **Lines** can run from your cards to cards inside a portal, if the canvas already has them. New ones cannot be drawn yet.
+- **From afar** a portal shows its name.
 
 In the settings you can choose click, double-click or Cmd/Ctrl-click, and whether it opens in a new tab. The command *Open the canvas behind the selected portal* does the same from the keyboard.
+
+## Find a card
+
+Press Cmd/Ctrl + F on a canvas, or use the command *Find a card on this canvas*. Cards that do not match step back. Enter goes to the next one, Shift + Enter to the one before, Esc closes.
+
+A link to a single card, `[[My canvas#card-id]]`, opens the canvas at that card.
 
 ## Fit cards to their text
 
@@ -96,25 +123,36 @@ The button in a canvas's top left corner unfolds a sheet with the canvas's prope
 - **Empty properties** are left out unless you ask for them. You can also name properties to leave out.
 - **When a canvas opens**, the sheet is as you last left it. You can make it always shown or always hidden instead.
 
-The sheet is read-only. It shows the `metadata.frontmatter` part of the canvas file, which is where [Advanced Canvas](https://github.com/Developer-Mike/obsidian-advanced-canvas) keeps a canvas's properties; use that plugin to add or edit them.
+The sheet is read-only. To change a property, use Obsidian's own *Properties view* in the sidebar.
+
+**Everywhere else in Obsidian** the tags and properties of canvases count too: in search, the tag list, Bases (to read), the graph and the Properties view. They stand in the `metadata.frontmatter` part of the canvas file.
+
+**When you rename a note** that canvases name in their properties, a message asks whether to update those canvases. You can set it to always or never.
 
 ## Keys
 
 The faint **⌘** at the top of a canvas shows the keys that work at that moment, for these tools and for the canvas itself. Point at it to see them, or click to keep the list open. The tools have no hotkeys until you set them: the list leads you to Obsidian's page for that.
 
+## From Advanced Canvas
+
+Canvas Tools reads and writes styles, portals and properties in the same places in the file as [Advanced Canvas](https://github.com/Developer-Mike/obsidian-advanced-canvas), so your canvases need no conversion. While Advanced Canvas is on, the tools that do the same wait. Switch it off and restart Obsidian: they start, and take over the settings both have.
+
+It does much less. There are no presentations, collapsible groups, floating lines, focus mode, path-finding lines, node templates or embeds of a single card. If you use those, keep Advanced Canvas.
+
 ## Settings
 
-![The settings page in version 0.3.0: one card for each tool, with its switch](images/settings.jpg)
+![The settings page: one card for each tool in three groups, with its switch and what it is set to](images/settings.jpg)
 
-*Settings > Canvas Tools*. Each switch takes effect at once. Click a card for its options. The picture was taken before the ruler and the eraser were added.
+*Settings > Canvas Tools*. Each switch takes effect at once. Click a card for its options. *Back to the defaults* is at the end of them.
 
 ## What it changes
 
-The plugin never writes a canvas file itself. The tools change the open canvas, and Obsidian saves that as it saves a change by hand. The only files the plugin writes are the copies the ruler and the eraser keep. Nothing goes online.
+The tools change the open canvas, and Obsidian saves that as it saves a change by hand. The plugin itself writes a canvas file in one case: links in the properties of canvases that are not open, after you renamed a note, and only if you press *Update* or have set it to *Always*. The ruler and the eraser also keep copies. What was read of your canvases' properties is remembered on the device. Nothing goes online.
 
 ## Limits
 
 - Canvas has no official programming interface for most of this, so an Obsidian update can break a tool. Switch it off and [report it](../../issues).
+- Obsidian's *Rename property* for the whole vault leaves canvases out.
 - An image that loads late, or a diagram, may not be counted in a card's height.
 
 ## Related

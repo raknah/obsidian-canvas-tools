@@ -1,5 +1,5 @@
 /**
- * What the plugin reads from a canvas's frontmatter (`metadata.frontmatter`, Advanced Canvas's place
+ * What the plugin reads from a canvas's frontmatter (`metadata.frontmatter`, the place Advanced Canvas chose
  * for it): its tags, for study by tag, the `srs: hide` key, and its `curriculum` labels. Read only.
  */
 type Json = Record<string, unknown>;
@@ -28,7 +28,7 @@ export function canvasTags(json: Json): string[] {
 /** `srs: hide` (any case; a one-item list from the properties panel also counts). Anything else: shown. */
 export function hiddenByFrontmatter(json: Json): boolean {
   const v = frontmatterOf(json).srs;
-  const one = Array.isArray(v) && v.length === 1 ? v[0] : v;
+  const one: unknown = Array.isArray(v) && v.length === 1 ? v[0] : v;
   return typeof one === 'string' && one.trim().toLowerCase() === 'hide';
 }
 
