@@ -2,6 +2,8 @@
 
 Tools for the [Obsidian](https://obsidian.md) canvas, each with its own switch. They need no other plugin.
 
+**[See it in use](https://raknah.github.io/entropic/canvas-tools.html)**: a short film of each tool, and how to draw a map that helps you understand a topic.
+
 | Tool | What it does |
 | --- | --- |
 | [Styles](#styles) | Borders, alignment and shapes for cards, dashes and arrow heads for lines |
