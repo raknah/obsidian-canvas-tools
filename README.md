@@ -118,6 +118,8 @@ Click **Scroll: Mouse** or **Scroll: Trackpad** in the status bar, or use the co
 - **Mouse**: the wheel zooms, and dragging with the middle button moves the canvas.
 - **Trackpad**: two fingers move the canvas, and pinching zooms.
 
+A phone or tablet has no use for this, and the settings say so there: move the canvas with one finger and zoom with two.
+
 ## Properties
 
 ![A sheet unfolds in the corner of a canvas with its tags and related canvases. One is followed, then a tag is pressed and search lists the canvases that carry it](images/properties.gif)

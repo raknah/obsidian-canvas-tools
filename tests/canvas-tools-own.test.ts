@@ -111,7 +111,7 @@ test('the settings page: three groups, every tool with a switch, what waits says
   assert.match(text(), /Advanced Canvas is on/u);
   assert.equal(cards().filter((e) => /Waits/u.test(e.textContent)).length, 5);
   p.waiting = false; obsidian.Platform.isMobile = true;
-  try { tab.display(); assert.equal(cards().length, 9); assert.doesNotMatch(text(), /trackpad/u); } finally { obsidian.Platform.isMobile = false; }
+  try { tab.display(); assert.equal(cards().length, 10); assert.match(text(), /Scroll mode cannot be done on Android\. It is for a mouse wheel or a trackpad\. Move the canvas with a finger/u); } finally { obsidian.Platform.isMobile = false; }
 });
 
 test('Advanced Canvas turned on or off while Obsidian runs is noticed at once, not at the next change of layout', async () => {

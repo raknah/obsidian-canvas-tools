@@ -1,6 +1,6 @@
 {
   "name": "obsidian-canvas-tools",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "private": true,
   "description": "Portals into other canvases, card and line styles, properties, tags and search for canvases, cards that fit their text, an eraser and more. Each tool has its own switch.",
   "license": "MIT",

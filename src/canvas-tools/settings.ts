@@ -7,6 +7,8 @@ import type CanvasToolsPlugin from './main.ts';
 import type { ToolsData } from './main.ts';
 import { CARD_STYLES } from '../core/canvas-styles.ts';
 import { BUILT_IN, compile, keepPattern, patternsOf, type Pattern } from '../core/eraser.ts';
+import { cannot } from '../core/devices.ts';
+import { systemHere } from '../shared/device.ts';
 import { PagedTab, type Card } from '../shared/pages.ts';
 import type { PortalSettings } from './portal-open.ts';
 import type { ResizeSettings } from './auto-resize.ts';
@@ -83,7 +85,8 @@ export class ToolsSettingTab extends PagedTab {
         now: () => `Links after a rename: ${LINKS[index.links].toLowerCase()}`,
         toggle: { on: index.enabled, set: (v) => this.saveIndex({ enabled: v }) }, draw: (el) => this.index(el), reset: () => this.back('index') },
     ];
-    return all.filter((c) => c.id !== 'scroll' || !Platform.isMobile)
+    const noScroll = cannot('scroll', systemHere());
+    return all.map((c): Card => (c.id === 'scroll' && noScroll ? { id: c.id, group: c.group, name: c.name, icon: c.icon, desc: noScroll, now: () => 'Not on this device', draw: () => { /* `desc` says it all */ } } : c))
       .map((c) => (p.waiting && WAITS.has(c.id) ? { ...c, now: () => 'Waits' } : c));
   }
 

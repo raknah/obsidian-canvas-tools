@@ -1,9 +1,10 @@
 {
   "id": "canvas-tools",
   "name": "Canvas Tools",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "minAppVersion": "1.8.7",
   "description": "Portals into other canvases, card and line styles, properties, tags and search for canvases, cards that fit their text, an eraser and more. Each tool has its own switch.",
   "author": "Aswinshankar Sivalingam",
+  "authorUrl": "https://raknah.github.io/entropic/",
   "isDesktopOnly": false
 }
