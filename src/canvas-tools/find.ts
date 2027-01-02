@@ -1,7 +1,7 @@
 /**
  * Find on a canvas: Obsidian's own *Search current file* (Cmd/Ctrl+F) asks the view in front for
  * `showSearch`, which a canvas does not have; here it gets one. Cards that do not match step back while you look.
- * And going to one card: from a link like [[canvas#card-id]], or from the card you clicked in a portal.
+ * And going to one card: from a link like [[name.canvas#card-id]], or from the card you clicked in a portal.
  */
 import { Component, ItemView, setIcon, type Plugin } from 'obsidian';
 import { findCards } from '../core/canvas-find.ts';
@@ -14,7 +14,7 @@ export const DEFAULT_FIND: Readonly<FindSettings> = Object.freeze({ enabled: tru
 export const FIND = 'ctools-find';
 const MISS = 'ctools-miss';
 
-interface Bar { el: HTMLElement; input: HTMLInputElement; count: HTMLElement; found: string[]; at: number }
+interface Bar { file: View['file']; el: HTMLElement; input: HTMLInputElement; count: HTMLElement; found: string[]; at: number }
 
 export class Find extends Component implements Part {
   private readonly plugin: Plugin;
@@ -23,7 +23,13 @@ export class Find extends Component implements Part {
   private giveBack: (() => void) | null = null;
   constructor(plugin: Plugin, hook: CanvasHook) { super(); this.plugin = plugin; this.hook = hook; }
 
-  onload(): void { this.hook.add(this); }
+  onload(): void {
+    this.hook.add(this);
+    // The same tab may show another canvas, or none: what was found is not in it. What has the focus now keeps it.
+    const moved = () => { for (const [v, b] of [...this.bars]) if (v.file !== b.file) this.close(v, false); };
+    this.registerEvent(this.plugin.app.workspace.on('file-open', moved));
+    this.registerEvent(this.plugin.app.workspace.on('layout-change', moved));
+  }
   onunload(): void { this.hook.remove(this); this.giveBack?.(); this.giveBack = null; for (const v of [...this.bars.keys()]) this.close(v); }
 
   /** The first canvas tells which kind of view it is; from then on all of them have the function. */
@@ -50,7 +56,7 @@ export class Find extends Component implements Part {
     const el = v.contentEl.createDiv({ cls: FIND, attr: { role: 'search' } });
     const input = el.createEl('input', { type: 'text', attr: { placeholder: 'Find a card', 'aria-label': 'Find a card', enterkeyhint: 'search', spellcheck: 'false' } });
     const count = el.createSpan({ cls: 'ctools-find-count', attr: { 'aria-live': 'polite' } });
-    const bar: Bar = { el, input, count, found: [], at: -1 };
+    const bar: Bar = { file: v.file, el, input, count, found: [], at: -1 };
     const button = (icon: string, label: string, act: () => void) => {
       const b = el.createEl('button', { cls: 'clickable-icon', attr: { 'aria-label': label } });
       setIcon(b, icon);
@@ -71,13 +77,13 @@ export class Find extends Component implements Part {
     input.focus();
   }
 
-  private close(v: View): void {
+  private close(v: View, back = true): void {
     const b = this.bars.get(v);
     if (!b) return;
     this.bars.delete(v);
     b.el.remove();
     for (const n of v.canvas?.nodes.values() ?? []) n.nodeEl.removeClass(MISS);
-    v.canvas?.wrapperEl?.focus({ preventScroll: true });
+    if (back) v.canvas?.wrapperEl?.focus({ preventScroll: true });
   }
 
   private search(v: View, b: Bar): void {

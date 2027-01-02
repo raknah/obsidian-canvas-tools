@@ -11,7 +11,7 @@
  * canvas that would destroy the file, so while it runs canvases have no properties.
  */
 import { Component, Notice, parseYaml, stringifyYaml, TFile, type Plugin } from 'obsidian';
-import { cacheOf, canvasText, listed, propertiesIn, relinked, withProperties, type CanvasCache, type Entry, type Found, type PropertyLink } from '../core/canvas-index.ts';
+import { cacheOf, canvasText, isWiki, ledTo, linkPath, listed, propertiesIn, relinked, withProperties, type CanvasCache, type Entry, type Found, type PropertyLink } from '../core/canvas-index.ts';
 import { frontmatterOf } from '../core/meta.ts';
 import { after, owner, wrap } from './patch.ts';
 import type { View } from './hook.ts';
@@ -22,6 +22,8 @@ export const DEFAULT_INDEX: Readonly<IndexSettings> = Object.freeze({ enabled: t
 
 type Json = Record<string, unknown>;
 interface Change { reference: PropertyLink; change: string }
+/** With the note it is about: it may be renamed again, renamed back or deleted before the press. */
+interface Held extends Change { to: TFile | null }
 interface Updater { iterateReferences(f: (path: string, r: unknown) => void): void; iterateReferencesForFile(path: string, f: (r: unknown) => void): void; applyUpdates(file: TFile, changes: Change[]): Promise<void> }
 interface MetadataCache { getCache(path: string): unknown; iterateFileCache(f: (path: string, cache: unknown) => unknown): void; isUserIgnored?(path: string): boolean; linkUpdaters?: Record<string, Updater>; queueFileForLinkResolution?(f: TFile): void; trigger(name: string, ...a: unknown[]): void }
 interface CanvasIndex { get(f: TFile): { caches: unknown; embeds: { file: string; subpath?: string }[] } | null }
@@ -39,7 +41,10 @@ export class IndexCanvases extends Component {
   /** Above 0 while Obsidian must not see properties of canvases. */
   private hidden = 0;
   private live = false;
-  private readonly held = new Map<string, Change[]>();
+  /** By the file, not its path: a canvas may be renamed or moved itself before the press. */
+  private readonly held = new Map<TFile, Held[]>();
+  /** The open question, and what it asks about. */
+  private question: { notice: Notice; asked: [TFile, Held[]][] } | null = null;
   private timer = 0;
   private saveTimer = 0;
   constructor(plugin: Plugin, settings: () => IndexSettings) { super(); this.plugin = plugin; this.settings = settings; }
@@ -57,13 +62,14 @@ export class IndexCanvases extends Component {
       this.patchViews();
       this.registerEvent(vault.on('create', (f) => { if (f instanceof TFile && f.extension === 'canvas') void this.read([f]); }));
       this.registerEvent(vault.on('modify', (f) => { if (f instanceof TFile && f.extension === 'canvas') void this.read([f]); }));
-      this.registerEvent(vault.on('delete', (f) => this.set(f.path, null)));
+      this.registerEvent(vault.on('delete', (f) => { this.set(f.path, null); if (this.held.size) this.soon(); }));
       this.registerEvent(vault.on('rename', (f, old) => {
         const e = this.entries.get(old), c = this.caches.get(old);
         this.entries.delete(old); this.caches.delete(old);
         if (e) this.entries.set(f.path, e);
         if (c) this.caches.set(f.path, c);
         if (e) this.saveSoon();
+        if (this.held.size) this.soon();
       }));
       void this.start();
     });
@@ -244,28 +250,53 @@ export class IndexCanvases extends Component {
   // ---- a note was renamed -----------------------------------------------------------------------
 
   private hold(file: TFile, changes: Change[]): void {
-    const { links } = this.settings();
-    if (links === 'never') return;
-    this.held.set(file.path, [...(this.held.get(file.path) ?? []), ...changes]);
-    window.clearTimeout(this.timer);
-    this.timer = window.setTimeout(() => { if (links === 'always') void this.update(); else this.ask(); }, 400);
+    if (this.settings().links === 'never') return;
+    this.held.set(file, [...(this.held.get(file) ?? []), ...changes.map((c) => ({ ...c, to: this.leadsTo(c.change, file) }))]);
+    this.soon();
   }
+  private soon(): void {
+    window.clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => { if (this.settings().links === 'always') void this.update(); else this.ask(); }, 400);
+  }
+  private leadsTo(link: string, from: TFile): TFile | null { const p = linkPath(link); return p ? this.plugin.app.metadataCache.getFirstLinkpathDest(p, from.path) : null; }
+  /** The link as it must be now. What was held is right as long as it still leads to its note. */
+  private present(file: TFile, { reference: { original }, change, to }: Held): string {
+    if (!to || this.leadsTo(change, file) === to) return change;
+    if (this.leadsTo(original, file) === to) return original; // renamed back
+    return ledTo(original, change, this.plugin.app.metadataCache.fileToLinktext(to, file.path, isWiki(original)));
+  }
+  /** Lets go of what needs no update any more: the canvas or the note was deleted, or the note has its first name again. */
+  private sift(): void {
+    const there = (f: TFile): boolean => this.plugin.app.vault.getFileByPath(f.path) === f;
+    for (const [file, all] of [...this.held]) {
+      const left = there(file) ? all.filter((c) => !c.to || (there(c.to) && this.present(file, c) !== c.reference.original)) : [];
+      if (!left.length) this.held.delete(file); else if (left.length < all.length) this.held.set(file, left);
+    }
+  }
+  /** One question at a time, for everything that waits: a second rename takes the first question's place. */
   private ask(): void {
-    const n = this.held.size, box = createFragment();
+    this.sift();
+    const open = this.question;
+    if (open && open.asked.length === this.held.size && open.asked.every(([f, c]) => this.held.get(f) === c)) return; // it asks just that
+    open?.notice.hide(); this.question = null;
+    if (!this.held.size) return; // answered since, or nothing left to do
+    const asked = [...this.held], n = asked.length, box = createFragment();
     box.createDiv({ text: `${n === 1 ? 'One canvas still has' : `${n} canvases still have`} the old name in ${n === 1 ? 'its' : 'their'} properties.` });
     const row = box.createDiv({ cls: 'ctools-ask' });
     const notice = new Notice(box, 0);
-    row.createEl('button', { cls: 'mod-cta', text: 'Update' }).addEventListener('click', () => { notice.hide(); void this.update(); });
-    row.createEl('button', { text: 'Leave them' }).addEventListener('click', () => { notice.hide(); this.held.clear(); });
+    this.question = { notice, asked };
+    row.createEl('button', { cls: 'mod-cta', text: 'Update' }).addEventListener('click', () => void this.update());
+    row.createEl('button', { text: 'Leave them' }).addEventListener('click', () => { notice.hide(); for (const [f, c] of asked) if (this.held.get(f) === c) this.held.delete(f); });
   }
   private async update(): Promise<void> {
+    this.question?.notice.hide(); this.question = null;
+    this.sift();
     const all = [...this.held];
     this.held.clear();
     let done = 0;
-    for (const [path, changes] of all) {
-      const file = this.plugin.app.vault.getFileByPath(path);
-      if (!file) continue;
-      const change = (fm: Json): Json => { const r = relinked(fm, changes); done += r.done; return r.fm; };
+    for (const [file, changes] of all) {
+      const { path } = file;
+      const change = (fm: Json): Json => { const r = relinked(fm, changes.map((c) => ({ ...c, change: this.present(file, c) }))); done += r.done; return r.fm; };
       try {
         if (this.write(file, change)) continue;
         await this.plugin.app.vault.process(file, (text) => {

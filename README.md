@@ -20,15 +20,13 @@ Tools for the [Obsidian](https://obsidian.md) canvas, each with its own switch. 
 
 ## Install
 
-Needs Obsidian 1.8.7 or later. It also runs on phones and tablets since 0.6.0; that has been tried on an iPhone simulator, not yet on a real phone.
+Needs Obsidian 1.8.7 or later. It also runs on phones and tablets since 0.6.0; it is used on one iPhone. Android and tablets have not been tried.
 
-**By hand**
+1. In Obsidian, open *Settings > Community plugins*. In a new vault, press *Exit Restricted mode* there (in older versions, *Turn on community plugins*).
+2. Press *Browse* and search for **Canvas Tools**.
+3. Press *Install*, then *Enable*.
 
-1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](../../releases/latest).
-2. Put them in `<your vault>/.obsidian/plugins/canvas-tools/`.
-3. Restart Obsidian and turn on **Canvas Tools** in *Settings > Community plugins*.
-
-**With [BRAT](https://github.com/TfTHacker/obsidian42-brat)**: *Add beta plugin*, then this repository's address.
+**By hand**: download `main.js`, `manifest.json` and `styles.css` from the [latest release](../../releases/latest) and put them in `<your vault>/.obsidian/plugins/canvas-tools/`. The folder `.obsidian` may be hidden; in Finder on a Mac, press `Cmd+Shift+.` to see it. Restart Obsidian and turn on **Canvas Tools** in *Settings > Community plugins*.
 
 All tools start switched on, except *New cards*.
 
@@ -69,7 +67,7 @@ In the settings you can choose click, double-click or Cmd/Ctrl-click, and whethe
 
 Press Cmd/Ctrl + F on a canvas, or use the command *Find a card on this canvas*. Cards that do not match step back. Enter goes to the next one, Shift + Enter to the one before, Esc closes.
 
-A link to a single card, `[[My canvas#card-id]]`, opens the canvas at that card.
+A link to a single card, `[[My canvas.canvas#card-id]]`, opens the canvas at that card.
 
 ## Fit cards to their text
 

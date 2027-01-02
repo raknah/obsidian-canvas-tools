@@ -22,6 +22,22 @@ function linkIn(key: string, value: string): PropertyLink | null {
   try { return { key, link: decodeURI(md[2]), original: value, displayText: md[1] }; } catch { return null; }
 }
 
+const split = (link: string): [path: string, subpath: string] => { const at = link.indexOf('#'); return at < 0 ? [link, ''] : [link.slice(0, at), link.slice(at)]; };
+const last = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
+/** What a property value links to, without the heading or card behind it; null when it is no link. */
+export function linkPath(value: string): string | null { const l = linkIn('', value); return l && split(l.link)[0]; }
+export const isWiki = (value: string): boolean => WIKI.test(value.trim());
+/** A link led to another path, as Obsidian writes it: the heading is that of `now`, and words of your own stay, but words that were only the old name become the new one. */
+export function ledTo(original: string, now: string, path: string): string {
+  const l = linkIn('', original);
+  if (!l) return original;
+  const [old] = split(l.link), to = path + split(linkIn('', now)?.link ?? l.link)[1], words = l.displayText ?? '', wiki = WIKI.exec(original.trim());
+  if (wiki) return wiki[2] === undefined ? `[[${to}]]` : `[[${to}|${old.includes('/') && words.trim() === last(old).replace(/(.)\.[^.]+$/u, '$1') ? last(path).replace(/(.)\.[^.]+$/u, '$1') : words}]]`;
+  const plain = (p: string): string => p.replace(/\.md$/iu, '');
+  const name = words.trim() === last(plain(old)) ? last(plain(path)) : old.includes('/') && words.trim() === plain(old) ? plain(path) : words;
+  return `[${name}](${original.includes('](<') ? `<${to}>` : to.replace(/[\\ ]/gu, encodeURIComponent)})`;
+}
+
 /** Every link in the properties, with where it stands: `related.2` is the third of `related`. */
 export function propertyLinks(fm: Json): PropertyLink[] {
   const out: PropertyLink[] = [];

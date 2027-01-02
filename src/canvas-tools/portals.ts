@@ -96,7 +96,7 @@ function one(c: Canvas): Node | null {
   return c.selection.size === 1 && !isEdge(x) && isPortal({ ...x.getData(), portal: true }) ? x : null;
 }
 
-interface Waiting { card: DrawnCard; body: HTMLElement }
+interface Waiting { card: DrawnCard; body: HTMLElement; done(): void }
 
 class Layer extends Component {
   private readonly plugin: Plugin;
@@ -107,6 +107,7 @@ class Layer extends Component {
   private shape: Picture | null = null;
   /** What is drawn now, so that nothing is drawn twice. */
   private sign = '';
+  /** What is in the cards, once it is drawn to its end: only this is kept when the portal is drawn anew. */
   private bodies = new Map<string, HTMLElement>();
   private waiting = new Map<Element, Waiting>();
   private readonly near = new Set<Element>();
@@ -235,9 +236,8 @@ class Layer extends Component {
     if (c.open) return;
     const key = JSON.stringify([c.id, n.text, n.file, n.subpath, n.url, this.stamp(n.file)]), old = kept.get(key);
     if (old) { box.appendChild(old); this.bodies.set(key, old); return; }
-    const body = box.createDiv({ cls: 'canvas-node-content' });
-    this.bodies.set(key, body);
-    this.waiting.set(el, { card: c, body });
+    const body = box.createDiv({ cls: 'canvas-node-content' }), { bodies } = this;
+    this.waiting.set(el, { card: c, body, done: () => bodies.set(key, body) });
     this.eye!.observe(el);
   }
   private stamp(file?: string): number { return (file && this.plugin.app.vault.getFileByPath(file)?.stat.mtime) || 0; }
@@ -260,7 +260,10 @@ class Layer extends Component {
     if (!w) return;
     this.waiting.delete(k);
     this.eye?.unobserve(k);
-    const { card: { node: n, from }, body } = w, { app } = this.plugin;
+    void this.content(w).then(w.done, (e) => console.error('Canvas Tools (portal):', e));
+  }
+  private async content({ card: { node: n, from }, body }: Waiting): Promise<void> {
+    const { app } = this.plugin;
     if (n.type === 'link') { body.createEl('a', { cls: 'external-link ctools-portal-url', text: n.url ?? '', href: n.url ?? '', attr: { target: '_blank', rel: 'noopener nofollow' } }); return; }
     if (n.type === 'file') {
       const f = app.vault.getFileByPath(n.file ?? '');
@@ -270,8 +273,7 @@ class Layer extends Component {
     body.addClass('markdown-embed');
     const note = n.type === 'file';
     const view = body.createDiv({ cls: 'markdown-embed-content' }).createDiv({ cls: `markdown-preview-view markdown-rendered show-indentation-guide${note ? ' ctools-portal-note' : ''}` });
-    void this.write(view.createDiv({ cls: 'markdown-preview-sizer markdown-preview-section' }), note ? `![[${n.file}${n.subpath ?? ''}]]` : (n.text ?? ''), from)
-      .catch((e) => console.error('Canvas Tools (portal):', e));
+    await this.write(view.createDiv({ cls: 'markdown-preview-sizer markdown-preview-section' }), note ? `![[${n.file}${n.subpath ?? ''}]]` : (n.text ?? ''), from);
   }
 
   /** Every block stands in a box of its own, as in Obsidian's own cards: themes set their distances by it. */

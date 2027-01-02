@@ -32,17 +32,22 @@ async function vault(files: Record<string, string>, o: { links?: string; open?: 
   const process = async (f: { path: string }, g: (t: string) => string) => { files[f.path] = g(files[f.path]); };
   const native: Record<string, object> = { ...Object.fromEntries([...tf.keys()].filter((p) => p.endsWith('.md')).map((p) => [p, { frontmatter: { topic: 1 } }])), ...o.native };
   const updater = { iterateReferencesForFile: (_p: string, f: (r: unknown) => void) => f({ link: 'in a card' }), applyUpdates: async (_f: unknown, c: unknown[]) => { seen.push(`cards ${c.length}`); } };
-  const metadataCache: any = { getCache: (p: string) => (p.endsWith('.md') ? native[p] : tf.has(p) ? {} : null), iterateFileCache: (f: (p: string, c: unknown) => unknown) => { for (const [p, c] of Object.entries(native)) if (f(p, c) === true) return; }, isUserIgnored: () => false, linkUpdaters: { canvas: updater }, queueFileForLinkResolution() {}, trigger() {} };
+  // As Obsidian finds a note by a link, with the shortest name that leads to it: its name, else its whole path.
+  const bare = (p: string) => p.replace(/\.md$/u, ''), named = (link: string) => [...tf.values()].filter((f) => [bare(f.path), bare(f.path.split('/').pop()!), f.path.split('/').pop()!, f.path].includes(link));
+  const on: Record<string, ((f: unknown, old?: string) => void)[]> = {};
+  const metadataCache: any = { getFirstLinkpathDest: (link: string) => named(link)[0] ?? null, fileToLinktext: (f: TFile, _from: string, short = true) => { const n = f.path.split('/').pop()!, s = named(bare(n)).length === 1 ? n : f.path; return short ? bare(s) : s; }, getCache: (p: string) => (p.endsWith('.md') ? native[p] : tf.has(p) ? {} : null), iterateFileCache: (f: (p: string, c: unknown) => unknown) => { for (const [p, c] of Object.entries(native)) if (f(p, c) === true) return; }, isUserIgnored: () => false, linkUpdaters: { canvas: updater }, queueFileForLinkResolution() {}, trigger() {} };
   // As Obsidian does it (read in 1.16.2): the start of a note is put before the text of every file whose cache has the property.
   const fileManager = { renameProperty: async (from: string, to: string) => { for (const p of tf.keys()) { const fm = metadataCache.getCache(p)?.frontmatter; if (fm && Object.hasOwn(fm, from)) await process({ path: p }, (t) => `---\n${to}: 1\n---\n${t}`); } } };
   const view = { file: tf.get(o.open ?? ''), canvas: o.open ? { data: JSON.parse(files[o.open]), requestSave() { files[o.open!] = JSON.stringify(this.data); seen.push('saved by Obsidian'); } } : undefined };
   const app: any = { metadataCache, fileManager, internalPlugins: { getEnabledPluginById: () => ({ index: { get: () => ({ caches: {}, embeds: [] }) } }) }, loadLocalStorage: (k: string) => stored[k] ?? null, saveLocalStorage: (k: string, v: unknown) => { stored[k] = v; },
-    vault: { getFiles: () => [...tf.values()], getFileByPath: (p: string) => tf.get(p) ?? null, cachedRead: async (f: { path: string }) => files[f.path], process, on: () => ({}) },
+    vault: { getFiles: () => [...tf.values()], getFileByPath: (p: string) => tf.get(p) ?? null, cachedRead: async (f: { path: string }) => files[f.path], process, on: (n: string, f: () => void) => { (on[n] ??= []).push(f); return {}; } },
     workspace: { onLayoutReady: (f: () => void) => f(), getLeavesOfType: (t: string) => (t === 'canvas' && o.open ? [{ view }] : []), on: () => ({}) } };
   const { IndexCanvases } = adapter<{ IndexCanvases: new (...a: unknown[]) => any }>('src/canvas-tools/index-canvases.ts');
   const index = new IndexCanvases({ app }, () => ({ enabled: true, links: o.links ?? 'ask' }));
   index.onload(); await new Promise((r) => setTimeout(r, 20));
-  return { files, app, index, seen, updater, tf };
+  /** A file gets another path and stays the same file; without one it is deleted. */
+  const move = (from: string, to?: string) => { const f = tf.get(from)!; tf.delete(from); if (to) { f.path = to; tf.set(to, f); } for (const g of on[to ? 'rename' : 'delete'] ?? []) g(f, from); };
+  return { files, app, index, seen, updater, tf, move };
 }
 
 test('Rename property in the whole vault leaves every canvas as it was', async () => {
@@ -81,6 +86,81 @@ test('after a rename a closed canvas waits for a press; links in cards stay Obsi
   assert.equal(notices.length, 1);
   await v.index.update();
   assert.deepEqual(JSON.parse(v.files['a.canvas']), { ...JSON.parse(before), metadata: { version: '1.0-1.0', frontmatter: { up: '[[new]]', keep: 'x' } } });
+});
+/** Questions as they stand on the screen: each with its text, its buttons, and whether it was taken away. */
+async function asking(f: (asked: { text: string; gone: boolean; press(name: string): void }[]) => Promise<void>) {
+  const plain = obsidian.Notice, asked: any[] = [];
+  obsidian.Notice = class { gone = false; text: string; box: any; constructor(t: any) { this.box = t; this.text = typeof t === 'string' ? t : t.textContent; asked.push(this); } hide() { this.gone = true; } press(name: string) { this.box.button(name).click(); } };
+  try { await f(asked); } finally { obsidian.Notice = plain; }
+}
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+test('two renames before the press leave one question, which speaks for both, and Update does both', async () => {
+  const v = await vault({ 'a.canvas': canvas({ up: '[[old]]' }), 'b.canvas': canvas({ up: '[[old]]' }) });
+  await asking(async (asked) => {
+    await renamed(v, 'a.canvas'); await wait(450);
+    await renamed(v, 'b.canvas'); await wait(450);
+    assert.deepEqual(asked.map((q) => q.gone), [true, false]);
+    assert.match(asked[1].text, /^2 canvases still have/u);
+    asked[1].press('Update'); await wait(20);
+    for (const p of ['a.canvas', 'b.canvas']) assert.deepEqual(JSON.parse(v.files[p]).metadata.frontmatter, { up: '[[new]]' }, p);
+    assert.equal(asked[1].gone, true); assert.match(asked[2].text, /^2 links updated/u);
+    // An answer speaks only for what was asked: what came since is asked for itself, and nothing waiting is no question.
+    asked.length = 0;
+    await renamed(v, 'a.canvas'); await wait(450);
+    await renamed(v, 'b.canvas'); asked[0].press('Leave them'); await wait(450);
+    assert.match(asked[1].text, /^One canvas still has/u);
+    asked[1].press('Update'); await wait(20); const n = asked.length;
+    await renamed(v, 'a.canvas'); await v.index.update(); await wait(450);
+    assert.ok(!asked.slice(n).some((q) => /still ha/u.test(q.text)));
+  });
+});
+/** As Obsidian: what a rename changes is worked out from the names that still lead to the file, so only the first rename is told. */
+const told = (v: Awaited<ReturnType<typeof vault>>, path: string, changes: Record<string, string>) => {
+  const refs: any[] = []; v.updater.iterateReferencesForFile(path, (r) => refs.push(r));
+  return v.updater.applyUpdates(v.tf.get(path), refs.filter((r) => changes[r.original]).map((reference) => ({ reference, change: changes[reference.original] })));
+};
+const props = (v: Awaited<ReturnType<typeof vault>>, path: string) => JSON.parse(v.files[path]).metadata.frontmatter;
+test('a note renamed again before the press: the canvas gets the name it has then', async () => {
+  const v = await vault({ 'c.canvas': canvas({ up: '[[A#part|my words]]', list: ['[the note](A.md)', '[A](A.md)'], path: '[[x/A|A]]' }), 'x/A.md': '' });
+  await asking(async (asked) => {
+    v.move('x/A.md', 'x/B.md'); await told(v, 'c.canvas', { '[[A#part|my words]]': '[[B#part|my words]]', '[the note](A.md)': '[the note](B.md)', '[A](A.md)': '[B](B.md)', '[[x/A|A]]': '[[B|B]]' }); await wait(450);
+    v.move('x/B.md', 'y/C c.md'); await wait(450);
+    assert.equal(asked.length, 1, 'still the one question'); assert.equal(asked[0].gone, false);
+    asked[0].press('Update'); await wait(20);
+    assert.deepEqual(props(v, 'c.canvas'), { up: '[[C c#part|my words]]', list: ['[the note](C%20c.md)', '[C c](C%20c.md)'], path: '[[C c|C c]]' });
+  });
+});
+test('a note renamed back to its first name needs nothing: the question goes, and nothing is written', async () => {
+  const v = await vault({ 'c.canvas': canvas({ up: '[[A]]' }), 'A.md': '' }), before = v.files['c.canvas'];
+  await asking(async (asked) => {
+    v.move('A.md', 'B.md'); await told(v, 'c.canvas', { '[[A]]': '[[B]]' }); await wait(450);
+    v.move('B.md', 'A.md'); await wait(450);
+    assert.equal(asked.length, 1); assert.equal(asked[0].gone, true);
+    await v.index.update(); assert.equal(v.files['c.canvas'], before);
+  });
+});
+test('a folder renamed twice before the press, and a note in it deleted: one link follows, the other stays', async () => {
+  const v = await vault({ 'c.canvas': canvas({ up: '[[one/N]]', gone: '[[one/Old]]' }), 'one/N.md': '', 'other/N.md': '', 'one/Old.md': '' });
+  await asking(async (asked) => {
+    for (const n of ['N', 'Old']) v.move(`one/${n}.md`, `two/${n}.md`);
+    await told(v, 'c.canvas', { '[[one/N]]': '[[two/N]]', '[[one/Old]]': '[[two/Old]]' }); await wait(450);
+    for (const n of ['N', 'Old']) v.move(`two/${n}.md`, `three/${n}.md`);
+    v.move('three/Old.md'); await wait(450);
+    asked.at(-1)!.press('Update'); await wait(20);
+    assert.deepEqual(props(v, 'c.canvas'), { up: '[[three/N]]', gone: '[[one/Old]]' });
+    assert.match(asked.at(-1)!.text, /^1 link updated/u); assert.deepEqual(asked.slice(0, -1).map((q) => q.gone), asked.slice(0, -1).map(() => true));
+  });
+});
+test('a canvas that was itself renamed or moved before the press still gets its links, and one deleted is passed over', async () => {
+  const v = await vault({ 'a.canvas': canvas({ up: '[[old]]' }), 'c.canvas': canvas({ up: '[[old]]' }) }), f = v.tf.get('a.canvas')! as { path: string };
+  await renamed(v, 'a.canvas'); await renamed(v, 'c.canvas');
+  // Obsidian keeps the file and changes its path; another canvas may have taken the old one.
+  v.files['to/b.canvas'] = v.files['a.canvas']; v.files['a.canvas'] = canvas({ up: '[[old]]' }); const other = v.files['a.canvas'];
+  f.path = 'to/b.canvas'; v.tf.set('to/b.canvas', f as never); v.tf.set('a.canvas', new TFile('a.canvas') as never); v.tf.delete('c.canvas');
+  const gone = v.files['c.canvas'];
+  await v.index.update();
+  assert.deepEqual(JSON.parse(v.files['to/b.canvas']).metadata.frontmatter, { up: '[[new]]' });
+  assert.equal(v.files['a.canvas'], other); assert.equal(v.files['c.canvas'], gone);
 });
 test('set to never, nothing is written or asked; set to always, an open canvas is saved by Obsidian itself', async () => {
   const never = await vault({ 'a.canvas': canvas({ up: '[[old]]' }) }, { links: 'never' }), before = never.files['a.canvas'];
@@ -154,4 +234,58 @@ test('every command has an icon, for the bar of the phone', async () => {
   const p = new P(app), all: { id: string; icon?: string }[] = []; p.registerHoverLinkSource = () => {}; p.addCommand = (c: { id: string }) => { all.push(c); };
   await p.onload();
   assert.equal(all.length, 8); for (const c of all) assert.ok(c.icon, c.id);
+});
+
+test('a portal drawn anew keeps what was drawn, and draws what was waiting, half drawn or failed', async () => {
+  const P = El.prototype as any, { render } = obsidian.MarkdownRenderer ?? {}, said = console.error;
+  const more = { detach: P.remove, setCssProps() {}, after(this: El, e: El) { const p = this.parent!; e.remove(); e.parent = p; p.children.splice(p.children.indexOf(this) + 1, 0, e); } };
+  Object.assign(P, more);
+  Object.defineProperty(P, 'parentNode', { configurable: true, get() { return this.parent; } }); Object.defineProperty(P, 'nextSibling', { configurable: true, get() { return this.nextElementSibling; } });
+  const eyes: any[] = [], drawn: string[] = [], held: (() => void)[] = []; let fail = true;
+  const Eye = class { f: any; els = new Set<El>(); constructor(f: any) { this.f = f; eyes.push(this); } observe(e: El) { this.els.add(e); } unobserve(e: El) { this.els.delete(e); } disconnect() { this.els.clear(); } };
+  obsidian.MarkdownRenderer = { ...obsidian.MarkdownRenderer, render: async (_a: unknown, text: string, el: El) => { drawn.push(text); if (text === 'slow' && !held.length) await new Promise<void>((r) => held.push(r)); if (text === 'fails' && fail) throw new Error('no'); el.createEl('p', { text }); } };
+  const at = (id: string, text: string, y: number) => ({ id, type: 'text', text, x: 0, y, width: 100, height: 50 });
+  const json = { nodes: [at('1', 'done', 0), at('2', 'slow', 100), at('3', 'fails', 200), at('4', 'unseen', 900)], edges: [] };
+  const tf: any = new TFile('b.canvas'), on: Record<string, (f: unknown) => void> = {}; tf.stat = { mtime: 1, size: 1 };
+  const app = { vault: { on: (n: string, f: any) => { on[n] = f; }, getFileByPath: (p: string) => (p === 'b.canvas' ? tf : null), cachedRead: async () => JSON.stringify(json) }, workspace: { trigger() {} } };
+  const { Portals } = adapter<{ Portals: new (...a: unknown[]) => any }>('src/canvas-tools/portals.ts');
+  const wrapperEl = page(), canvasEl = wrapperEl.createDiv(); canvasEl.win = { IntersectionObserver: Eye };
+  const host: any = { id: 'p', canvas: { wrapperEl, canvasEl, zoom: 0, zoomBreakpoint: -3, selection: new Set() }, nodeEl: canvasEl.createDiv(), initialized: true, x: 0, y: 0, width: 10, height: 10, zIndex: 1, getData: () => ({ id: 'p', type: 'file', file: 'b.canvas', portal: true, x: 0, y: 0, width: 10, height: 10 }), resize(s: object) { Object.assign(host, s); } };
+  const see = async (most: number) => { const eye = eyes.at(-1); eye.f([...eye.els].slice(0, most).map((target) => ({ target, isIntersecting: true }))); await wait(60); };
+  const shown = () => canvasEl.querySelectorAll('.canvas-node-content').map((e: El) => e.textContent);
+  try {
+    console.error = () => {};
+    const p = new Portals({ app }, { add() {}, remove() {} }); p.onload(); p.drawn(host); await wait(60);
+    await see(3);
+    assert.deepEqual(shown(), ['done', '', '', '']);
+    json.nodes[0].x = 10; tf.stat.mtime = 2; fail = false; on.modify(tf); await wait(250);   // saved in another tab
+    assert.equal(eyes.at(-1).els.size, 3, 'all but the one that is done are waited for again');
+    held[0](); await wait(20); await see(3);
+    assert.deepEqual(shown(), ['done', 'slow', 'fails', 'unseen']);
+    assert.equal(drawn.filter((t) => t === 'done').length, 1, 'what was drawn is not drawn twice');
+  } finally { console.error = said; obsidian.MarkdownRenderer.render = render; for (const k of [...Object.keys(more), 'parentNode', 'nextSibling']) delete P[k]; }
+});
+
+test('the bar of the search goes when its tab shows another canvas, and takes nothing from where you type', () => {
+  const { Find } = adapter<{ Find: new (...a: unknown[]) => any }>('src/canvas-tools/find.ts');
+  const on: Record<string, () => void> = {}, cards = (...ids: string[]) => new Map(ids.map((id) => [id, { id, x: 0, y: 0, width: 10, height: 10, nodeEl: new El() }])), went: string[] = [];
+  const c: any = { nodes: cards('a', 'b'), getData() { return { nodes: [...this.nodes.keys()].map((id) => ({ id, type: 'text', text: `word ${id}` })) }; }, wrapperEl: new El(), selectOnly(n: { id: string }) { went.push(n.id); }, zoomToBbox() {} };
+  const v: any = { canvas: c, file: new TFile('1.canvas'), contentEl: page() }, f = new Find({ app: { workspace: { on: (n: string, g: () => void) => { on[n] = g; return {}; } } } }, { add() {}, remove() {} });
+  f.onload(); f.open(v);
+  const bar = v.contentEl.querySelector('.ctools-find'), input = bar.querySelector('input'); input.type('word');
+  on['layout-change'](); on['file-open']();
+  assert.ok(v.contentEl.querySelector('.ctools-find'), 'the same file: the bar stays'); assert.deepEqual(went, ['a']);
+  c.nodes = cards('x', 'y', 'z'); v.file = new TFile('2.canvas'); const title = v.contentEl.createEl('input'); title.focus();
+  on['file-open']();
+  assert.equal(v.contentEl.querySelector('.ctools-find'), null); assert.equal(f.bars.size, 0); assert.equal(title.ownerDocument.activeElement, title);
+  f.open(v); const again = v.contentEl.querySelector('.ctools-find'); again.querySelector('input').type('word');
+  assert.match(again.textContent, /1 of 3/u);
+  v.file = null; on['layout-change'](); assert.equal(f.bars.size, 0, 'a tab that was closed');
+});
+
+test('new cards: each canvas gets its own sizes back when this is turned off', () => {
+  const { NewCards, DEFAULT_NEW_CARDS } = adapter<any>('src/canvas-tools/new-cards.ts');
+  const c = { config: { minContainerDimension: 100 } }, open = [c], n = new NewCards({ add() {}, remove() {}, canvases: () => open }, () => DEFAULT_NEW_CARDS);
+  n.canvas(c); n.canvas(c); assert.equal(c.config.minContainerDimension, 50);
+  n.onunload(); assert.equal(c.config.minContainerDimension, 100);
 });

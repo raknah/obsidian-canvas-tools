@@ -10,11 +10,11 @@ export const DEFAULT_NEW_CARDS: Readonly<NewCardSettings> = Object.freeze({ enab
 export class NewCards extends Component implements Part {
   private readonly hook: CanvasHook;
   private readonly settings: () => NewCardSettings;
-  private readonly before = new Map<Canvas, NonNullable<Canvas['config']>>();
+  private readonly before = new WeakMap<Canvas, NonNullable<Canvas['config']>>();
   constructor(hook: CanvasHook, settings: () => NewCardSettings) { super(); this.hook = hook; this.settings = settings; }
 
   onload(): void { this.hook.add(this); }
-  onunload(): void { this.hook.remove(this); for (const [c, config] of this.before) Object.assign(c.config ?? {}, config); this.before.clear(); }
+  onunload(): void { this.hook.remove(this); for (const c of this.hook.canvases()) { Object.assign(c.config ?? {}, this.before.get(c)); this.before.delete(c); } }
   refresh(): void { for (const c of this.hook.canvases()) this.canvas(c); }
 
   canvas(c: Canvas): void {
